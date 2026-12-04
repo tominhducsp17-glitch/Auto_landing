@@ -15,7 +15,7 @@ Prototype 1D (kênh đứng, numpy) — đang chạy Monte Carlo so sánh các l
 | **(c)** | **Đề xuất**: giành quyền khi kịch bản "phi công giữ lệnh τ giây rồi mới cứu" rời tập phục hồi được (rollout trên dải dự báo); pha trộn α; trả quyền có hysteresis |
 | (d) | Autopilot thuần (tham chiếu) |
 
-Kết quả từng mốc nằm trong `results/<ngày>_<tên>/` (kèm config đã dùng + git hash). Nhật ký: `docs/progress.md`; quyết định: `docs/decisions.md`; kế hoạch: `docs/plan.md`; khảo sát tài liệu: `docs/novelty_check.md`, `docs/literature_review.md`, `docs/oss_survey.md`.
+Kết quả từng mốc nằm trong `results/<ngày>_<tên>/` (kèm config đã dùng + git hash).
 
 ## Cấu trúc
 ```
