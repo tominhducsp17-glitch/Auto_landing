@@ -5,7 +5,9 @@ Bộ giám sát dựa trên **tập phục hồi được có điều kiện the
 pha trộn lệnh có giới hạn tốc độ, hysteresis khi trả quyền.
 
 ## Trạng thái
-Prototype 1D (kênh đứng, numpy) — đang chạy Monte Carlo so sánh các logic phân xử. Bản MuJoCo 3D + video ở bước sau.
+Prototype 1D (kênh đứng, numpy): Monte Carlo 30 000 lần hạ (5 logic × 4 kiểu phi công × 3 cấp sóng × 500), kết quả ở
+`results/2026-12-05_mc_v2/` (summary.md, mc_overview.png). Video MuJoCo phát lại quỹ đạo 1D, (b) và (c) cạnh nhau.
+Bản MuJoCo 3D có động lực học đầy đủ ở bước sau.
 
 | Logic | Mô tả |
 |---|---|
@@ -23,7 +25,7 @@ src/autoland/  deck/ (phổ JONSWAP, chuyển động sàn, bộ dự báo + d�
                vehicle/ (UAV 1D)  pilots/ (phi công giả lập 4 kiểu)  autopilot/ (chọn thời điểm chạm theo dự báo)
                safety/ (tập phục hồi được)  arbiter/ (a, b, b′, c, d — dùng chung 1D/3D)  sim/ (episode, factory)
 configs/       base.yaml + sea/ss3|ss4|ss5.yaml   (mọi tham số)
-scripts/       run_mc.py, plot_mc.py, plot_episode.py, check_recoverable.py, quick_stats.py
+scripts/       run_mc.py, plot_mc.py, plot_episode.py, check_recoverable.py, quick_stats.py, render_video.py
 tests/         pytest
 ```
 
@@ -35,4 +37,6 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 .venv/bin/python scripts/check_recoverable.py --n 10000          # kiểm chứng tập phục hồi được
 .venv/bin/python scripts/run_mc.py --name mc_base                 # Monte Carlo đầy đủ
 .venv/bin/python scripts/plot_mc.py results/<ngày>_mc_base
+uv pip install --python .venv/bin/python -e ".[video]"
+MUJOCO_GL=egl .venv/bin/python scripts/render_video.py --pilot normal --sea ss4 --seed 14   # video (b) vs (c)
 ```

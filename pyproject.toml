@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 dependencies = ["numpy", "scipy", "matplotlib", "pyyaml"]
 
 [project.optional-dependencies]
+video = ["mujoco>=3", "imageio", "imageio-ffmpeg", "pillow"]
 dev = ["pytest"]
 
 [build-system]
