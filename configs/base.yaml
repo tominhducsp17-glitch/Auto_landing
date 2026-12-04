@@ -72,6 +72,7 @@ arbiters:
     m_release: 0.3
     n_release: 25      # chu kỳ giám sát liên tiếp (0.5 s)
     k_takeover_land: 3 # sau K lần giành quyền -> autopilot hạ luôn
+    t_stuck: 8.0       # s giữ quyền liên tục mà chưa trả được -> autopilot hạ luôn (dùng cho cả b)
 
 mc:
   n_runs: 500

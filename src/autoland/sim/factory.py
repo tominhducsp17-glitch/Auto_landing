@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from ..arbiter.base import AutopilotOnly, PilotOnly
+from ..arbiter.rules import CbfArbiter, RecoverableArbiter, ThresholdArbiter
 
-ARBITERS = {"pilot_only": PilotOnly, "autopilot_only": AutopilotOnly}
+ARBITERS = {"pilot_only": PilotOnly, "autopilot_only": AutopilotOnly, "threshold": ThresholdArbiter,
+            "cbf": CbfArbiter, "recoverable": RecoverableArbiter}
 
 
 def make_arbiter(name: str, cfg: dict):

@@ -30,6 +30,8 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
     if pilot is not None:
         pilot.reset(r_pilot)
     arbiter.reset()
+    if hasattr(arbiter, "bind_deck"):
+        arbiter.bind_deck(deck)
 
     v_hard = cfg["touchdown"]["v_hard"]
     n_max = int(s["t_max"] / dt)
@@ -80,16 +82,17 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
             vz_c = vz_old + f * (uav.vz - vz_old)
             closing = float(stc.zd) - vz_c     # >0: drone lao vào sàn
             quiet = bool(deck.is_quiet(tc))
-            out = dict(landed=True, t_td=tc, v_close=closing, quiet_td=quiet,
+            out = dict(landed=True, t_td=tc, v_close=closing, quiet_td=quiet, alpha_td=a_out.alpha,
                        hard_v=closing > v_hard, hard_q=not quiet)
             break
     if out is None:
-        out = dict(landed=False, t_td=float("nan"), v_close=float("nan"), quiet_td=False,
+        out = dict(landed=False, t_td=float("nan"), v_close=float("nan"), quiet_td=False, alpha_td=float("nan"),
                    hard_v=False, hard_q=False)
     out.update(seed=seed, hard=out["hard_v"] or out["hard_q"], timeout=not out["landed"],
                success=out["landed"] and not (out["hard_v"] or out["hard_q"]),
                switches=switches, int_alpha=int_alpha, int_dev=int_dev, max_du=max_du,
                u_bounds_ok=True)
+    out["pilot_landed"] = bool(out["landed"] and out["alpha_td"] < 0.5)
     if log:
         out["log"] = {k: np.asarray(v) for k, v in logs.items()}
     return out
