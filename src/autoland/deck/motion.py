@@ -50,6 +50,12 @@ class DeckMotion:
         p = _eval(self.pitch, t)[0]
         return DeckState(z, zd, zdd, r, p)
 
+    def angles(self, t):
+        """(roll, roll_rate, pitch, pitch_rate) — dùng để lái sàn trong MuJoCo."""
+        r, rd, _ = _eval(self.roll, t)
+        p, pd, _ = _eval(self.pitch, t)
+        return float(r), float(rd), float(p), float(pd)
+
     def is_quiet(self, t, margin_rad: float = 0.0):
         r = _eval(self.roll, t)[0]
         p = _eval(self.pitch, t)[0]

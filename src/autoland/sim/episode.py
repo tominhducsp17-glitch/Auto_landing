@@ -17,7 +17,9 @@ def episode_rngs(seed: int):
             np.random.default_rng(pilot_s), np.random.default_rng(init_s))
 
 
-def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = False) -> dict:
+def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = False, backend: str = "1d",
+                mj_model=None) -> dict:
+    """backend '1d' (numpy) hoặc '3d' (MuJoCo: quadrotor đầy đủ + sàn 3 bậc tự do; dùng lại nguyên arbiter/phi công/autopilot)."""
     r_deck, r_pred, r_pilot, r_init = episode_rngs(seed)
     deck = DeckMotion.from_config(cfg, r_deck)
     pred = OraclePredictor(deck, cfg, r_pred)
@@ -25,7 +27,12 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
     dt, sup_every = s["dt"], max(1, int(round(s["supervisor_dt"] / s["dt"])))
     h0 = r_init.uniform(*s["h0"])
     st0 = deck.state(0.0)
-    uav = VerticalUAV(cfg, float(st0.z) + h0, float(r_init.uniform(*s["v0"])))
+    vz0 = float(r_init.uniform(*s["v0"]))
+    if backend == "3d":
+        from ..mj.uav3d import MjUAV
+        uav = MjUAV(cfg, float(st0.z) + h0, vz0, deck, model=mj_model)
+    else:
+        uav = VerticalUAV(cfg, float(st0.z) + h0, vz0)
     ap = VerticalAutopilot(cfg, deck.roll_max, deck.pitch_max)
     if pilot is not None:
         pilot.reset(r_pilot)
@@ -68,6 +75,8 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
         int_alpha += a_out.alpha * dt
         int_dev += abs(u - u_pilot) * dt
         u_prev = u
+        if log and backend == "3d":
+            logs.setdefault("pose", []).append(uav.d.qpos[uav.qa:uav.qa + 7].copy())
         if log:
             for k, v in zip(logs, (t, uav.z, uav.vz, float(st.z), u, u_pilot, u_auto, a_out.alpha, a_out.margin,
                                    float(bool(a_out.info.get("cue"))), float(obs.quiet_now))):
@@ -75,6 +84,14 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
         h_old = uav.z - float(st.z)
         z_old, vz_old = uav.z, uav.vz
         uav.step(u, dt)
+        if backend == "3d":
+            if uav.contact is not None:        # tiếp xúc chân càng–sàn thật trong MuJoCo
+                tc, closing = uav.contact["t"], uav.contact["closing"]
+                quiet = bool(deck.is_quiet(tc))
+                out = dict(landed=True, t_td=tc, v_close=closing, quiet_td=quiet, alpha_td=a_out.alpha,
+                           hard_v=closing > v_hard, hard_q=not quiet)
+                break
+            continue
         st1 = deck.state(t + dt)
         h_new = uav.z - float(st1.z)
         if h_new <= 0.0:

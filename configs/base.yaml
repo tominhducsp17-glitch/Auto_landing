@@ -19,6 +19,13 @@ touchdown:
   roll_max_deg: 2.5    # STANAG 4154
   pitch_max_deg: 1.5
 
+vehicle3d:            # backend MuJoCo (Pha 3); giới hạn lực đẩy + trễ lấy từ `vehicle`
+  mass: 1.5            # kg
+  inertia: [0.03, 0.03, 0.05]
+  torque_max: 2.0      # N·m
+  timestep: 0.002      # s, bước MuJoCo (bộ điều khiển tư thế chạy cùng nhịp)
+  ctrl: {kp_xy: 4.0, kd_xy: 3.2, a_xy_max: 2.0, att_wn: 20.0, att_zeta: 0.9}
+
 sea_state: ss4         # tên file trong configs/sea/
 
 predictor:

@@ -1,0 +1,26 @@
+{
+ "recoverable/normal": {
+  "match": 0.94
+ },
+ "recoverable/hasty": {
+  "match": 0.98
+ },
+ "threshold/normal": {
+  "match": 0.98
+ },
+ "threshold/hasty": {
+  "match": 0.92
+ },
+ "cbf/normal": {
+  "match": 0.94
+ },
+ "cbf/hasty": {
+  "match": 0.82
+ },
+ "autopilot_only/normal": {
+  "match": 1.0
+ },
+ "autopilot_only/hasty": {
+  "match": 1.0
+ }
+}
