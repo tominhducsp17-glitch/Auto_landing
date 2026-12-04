@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from ..safety.recoverable import SafetyParams, cbf_lower_bound, rollout_margin
+from ..safety.recoverable import SafetyParams, cbf_lower_bound, pilot_intent_rollout, rollout_margin
 from .base import Arbiter, ArbiterOut
 
 
@@ -82,8 +82,14 @@ class CbfArbiter(Arbiter):
 
 class RecoverableArbiter(Arbiter):
     """(c) Đề xuất: giành quyền khi kịch bản 'phi công giữ lệnh τ_look rồi mới cứu' rời tập phục hồi được
-    (rollout trên dải dự báo); α pha trộn có giới hạn tốc độ; hysteresis + dwell khi trả quyền;
-    sau K lần giành quyền thì autopilot hạ luôn."""
+    (rollout trên dải dự báo); α pha trộn có giới hạn tốc độ; hysteresis + dwell khi trả quyền.
+
+    Phân loại lý do giành quyền:
+      - 'quiet'   : nguy cơ chạm khi sàn sắp không yên -> autopilot chỉ CHẶN ĐÀ HẠ (treo thấp, mode 'arrest');
+                    trả quyền ngay khi ý định phi công (dự đoán) sẽ chạm mềm vào cửa sổ sàn yên được dự báo.
+      - 'velocity': nguy cơ chạm quá nhanh -> cứu (mode 'hold'); trả quyền theo hysteresis + dwell.
+    Chỉ lần giành quyền loại 'velocity' tính vào K; giữ quyền quá lâu -> autopilot hạ luôn.
+    """
     name = "recoverable"
 
     def __init__(self, cfg: dict):
@@ -92,11 +98,19 @@ class RecoverableArbiter(Arbiter):
         self.tau_look, self.rate = c["tau_look"], c["alpha_rate"]
         self.m_take, self.m_rel, self.n_rel, self.k_land = c["m_take"], c["m_release"], c["n_release"], c["k_takeover_land"]
         self.t_stuck = c["t_stuck"]
+        self.t_stuck_quiet = c.get("t_stuck_quiet", 15.0)
+        self.t_patience = c.get("t_patience", float("inf"))
+        self.use_reason = c.get("reason_aware", True)
+        cu = c.get("cue", {}) or {}
+        self.cue_on, self.cue_v, self.cue_delay = cu.get("enabled", False), cu.get("v_descent", 0.35), cu.get("delay", 0.7)
+        self.cue_slack = cu.get("quiet_slack", 0.8)
+        self.cue_T = cu.get("horizon", None)
         self.p: SafetyParams | None = None
 
     def reset(self):
         self.alpha, self.taking, self.n_ok, self.takeovers = 0.0, False, 0, 0
-        self.forced, self.auto_mode, self.t_taking = False, "hold", 0.0
+        self.forced, self.auto_mode, self.t_taking, self.reason = False, "hold", 0.0, None
+        self.n_takeovers_all = 0
 
     def bind_deck(self, deck):
         self.p = SafetyParams.from_config(self.cfg, deck.roll_max, deck.pitch_max)
@@ -107,22 +121,53 @@ class RecoverableArbiter(Arbiter):
         # biên nếu để phi công (α=0) giữ lệnh τ_look rồi mới cứu
         m, info = rollout_margin(obs.z, obs.vz, obs.u_act, 0.0, u_pilot, fc, p, t_off, self.tau_look, self.rate)
         self.t_taking = self.t_taking + dt if self.taking else 0.0
-        if self.t_taking > self.t_stuck and not self.forced:
-            self.forced, self.auto_mode = True, "land"
+        limit = self.t_stuck_quiet if self.reason == "quiet" else self.t_stuck
+        if self.t_taking > limit and not self.forced:
+            self.forced = True
+            self.auto_mode = "land" if self.reason == "quiet" else "hold"
+        if obs.t > self.t_patience and not self.forced:     # quá lâu chưa hạ (giới hạn pin) -> autopilot hạ
+            self.forced, self.auto_mode = True, "hold"
         if self.forced:
+            # bị ép hạ: cứu xong (tốc độ khép nhỏ) rồi mới giao autopilot hạ
+            if self.auto_mode != "land" and obs.v_rel > -0.3:
+                self.auto_mode = "land"
             target = 1.0
         elif not self.taking:
             if m < self.m_take:
                 self.taking, self.n_ok = True, 0
-                self.takeovers += 1
-                if self.takeovers >= self.k_land:
-                    self.forced, self.auto_mode = True, "land"
+                self.n_takeovers_all += 1
+                quiet_reason = self.use_reason and info.get("contact") and not info.get("quiet")
+                self.reason = "quiet" if quiet_reason else "velocity"
+                self.auto_mode = "arrest" if quiet_reason else "hold"
+                if not quiet_reason:
+                    self.takeovers += 1
+                    if self.takeovers >= self.k_land:
+                        self.forced = True            # vẫn 'hold' tới khi cứu xong
             target = 1.0 if self.taking else 0.0
         else:
-            self.n_ok = self.n_ok + 1 if m > self.m_rel else 0
-            if self.n_ok >= self.n_rel:
-                self.taking = False
+            release = False
+            if self.reason == "quiet":
+                lands_ok, li = pilot_intent_rollout(obs.z, obs.vz, obs.u_act, u_pilot, fc, p, t_off, self.tau_look)
+                if lands_ok and m >= self.m_take:
+                    release = True                       # phi công muốn hạ vào cửa sổ yên -> trả ngay
+                elif not li.get("contact"):
+                    self.n_ok = self.n_ok + 1 if m > self.m_rel else 0
+                    release = self.n_ok >= self.n_rel     # phi công không định hạ lúc này
+                else:
+                    self.n_ok = 0
+            else:
+                self.n_ok = self.n_ok + 1 if m > self.m_rel else 0
+                release = self.n_ok >= self.n_rel
+            if release:
+                self.taking, self.reason = False, None
             target = 1.0 if self.taking else 0.0
         self.alpha = _ramp(self.alpha, target, self.rate, dt)
         u = self.alpha * u_auto + (1.0 - self.alpha) * u_pilot
-        return ArbiterOut(u, self.alpha, _mode(self.alpha), margin=m, info=info)
+        out_info = dict(info)
+        if self.cue_on:
+            # GO nếu: giữ trạng thái hiện tại trong thời gian phản ứng, rồi hạ với v_descent -> chạm mềm vào sàn yên
+            go, _ = pilot_intent_rollout(obs.z, obs.vz, obs.u_act, obs.u_act, fc, p, t_off, self.cue_delay,
+                                         v_rel_cmd=-self.cue_v, quiet_slack=self.cue_slack,
+                                         horizon=self.cue_T)
+            out_info["cue"] = bool(go)
+        return ArbiterOut(u, self.alpha, _mode(self.alpha), margin=m, info=out_info)

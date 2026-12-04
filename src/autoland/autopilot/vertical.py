@@ -33,6 +33,7 @@ class VerticalAutopilot:
         self.g = cfg["vehicle"]["g"]
         self.u_max = cfg["vehicle"]["u_max_g"] * self.g
         self.h_hold, self.v_td, self.v_desc = a["h_hold"], a["v_td"], a["descent_v"]
+        self.h_arrest = a.get("h_arrest", 0.5)
         self.kp, self.kd = a["kp"], a["kd"]
         self.replan_dt, self.quiet_hold = a["replan_dt"], a["quiet_hold"]
         self.q_margin = np.deg2rad(cfg["safety"]["quiet_margin_deg"])
@@ -69,9 +70,9 @@ class VerticalAutopilot:
         return None if idx.size == 0 else int(idx[0])
 
     # --- lệnh ---
-    def hold_command(self, z, vz, fc: Forecast) -> float:
+    def hold_command(self, z, vz, fc: Forecast, h_above: float | None = None) -> float:
         k3 = int(min(len(fc.tau), round(3.0 / (fc.tau[1] - fc.tau[0])) + 1))
-        z_t = float(np.max(fc.z[:k3] + fc.ez[:k3])) + self.h_hold
+        z_t = float(np.max(fc.z[:k3] + fc.ez[:k3])) + (self.h_hold if h_above is None else h_above)
         v_ref = float(np.clip(1.5 * (z_t - z), -0.8, 1.0))
         return self.g + self.kd * (v_ref - vz)
 
@@ -80,6 +81,9 @@ class VerticalAutopilot:
         if self.mode == "hold":
             self.plan = None
             return self.hold_command(z, vz, fc)
+        if self.mode == "arrest":       # chặn đà hạ: treo thấp chờ cửa sổ yên
+            self.plan = None
+            return self.hold_command(z, vz, fc, self.h_arrest)
         # mode land: lập lại kế hoạch định kỳ khi còn cao
         if (self.plan is None or t - self.t_last_plan >= self.replan_dt) and h > 0.5:
             t_keep = None if self.plan is None else self.plan[0] + self.plan[2] - t

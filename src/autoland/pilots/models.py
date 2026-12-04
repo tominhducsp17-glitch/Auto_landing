@@ -15,7 +15,8 @@ import numpy as np
 class SimPilot:
     def __init__(self, kind: str, cfg: dict):
         self.kind = kind
-        self.p = cfg["pilots"][kind]
+        self.p = dict(cfg["pilots"][kind])
+        self.p.setdefault("cue_pilot", cfg.get("cue_pilot", {}))
         self.g = cfg["vehicle"]["g"]
 
     def reset(self, rng: np.random.Generator) -> None:
@@ -30,6 +31,7 @@ class SimPilot:
         self.noise, self.t_last = 0.0, None
         self.u_last = self.g
         self.quiet_since = None
+        self.committed = False
         # hesitant: lịch dừng/leo
         self.hes_until = -1.0
         self.hes_next = rng.uniform(2.0, 6.0)
@@ -39,7 +41,7 @@ class SimPilot:
         self.drop_t0 = None
 
     def _delayed(self, obs):
-        self.buf.append((obs.t, obs.h, obs.v_rel, obs.quiet_now))
+        self.buf.append((obs.t, obs.h, obs.v_rel, obs.quiet_now, obs.cue))
         while len(self.buf) > 1 and self.buf[1][0] <= obs.t - self.delay:
             self.buf.popleft()
         return self.buf[0]
@@ -49,7 +51,18 @@ class SimPilot:
             v = -self.v_app
         else:
             v = -(self.v_final + (self.v_app - self.v_final) * max(h, 0.0) / self.flare_h)
-        if self.p.get("waits_quiet") and h < 1.0:
+        cue = getattr(self, "cue_now", None)
+        if cue is not None and self.p.get("follows_cue"):
+            # có hiển thị GO: chờ ở ~0.6 m, chỉ hạ pha cuối khi thấy GO (đã trễ); dưới 0.3 m thì cứ tiếp tục
+            cp = self.p.get("cue_pilot", {})
+            if h < cp.get("h_wait_max", 1.3):
+                if cue:
+                    self.committed = True                    # đã thấy GO -> cam kết hạ
+                if self.committed or h <= 0.3:
+                    v = -cp.get("v_descent", 0.45)          # hạ theo tốc độ hiển thị
+                else:
+                    v = float(np.clip(1.0 * (cp.get("h_wait", 0.9) - h), -0.3, 0.3))
+        elif self.p.get("waits_quiet") and h < 1.0:
             # chỉ vào pha cuối khi thấy sàn yên liên tục ≥ 0.5 s (theo quan sát trễ); nếu không thì treo
             self.quiet_since = (self.quiet_since if self.quiet_since is not None else t) if quiet else None
             if self.quiet_since is None or t - self.quiet_since < 0.5:
@@ -69,7 +82,8 @@ class SimPilot:
         if dt > 0:
             a = np.exp(-dt / 0.3)
             self.noise = a * self.noise + self.sig * np.sqrt(1 - a * a) * self.rng.standard_normal()
-        _, h, v_rel, quiet = self._delayed(obs)
+        _, h, v_rel, quiet, cue = self._delayed(obs)
+        self.cue_now = cue
         # mất lệnh
         if self.drop_h > 0 and self.drop_t0 is None and h < self.drop_h:
             self.drop_t0 = obs.t

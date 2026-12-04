@@ -35,7 +35,7 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
 
     v_hard = cfg["touchdown"]["v_hard"]
     n_max = int(s["t_max"] / dt)
-    logs = {k: [] for k in ("t", "z", "vz", "z_pad", "u", "u_pilot", "u_auto", "alpha", "margin")} if log else None
+    logs = {k: [] for k in ("t", "z", "vz", "z_pad", "u", "u_pilot", "u_auto", "alpha", "margin", "cue", "quiet")} if log else None
     out = None
     alpha_prev, u_prev = 0.0, uav.g
     switches, int_alpha, int_dev, max_du = 0, 0.0, 0.0, 0.0
@@ -45,8 +45,9 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
     for n in range(n_max):
         t = n * dt
         st = deck.state(t)
+        cue = a_out.info.get("cue") if a_out is not None else None
         obs = Obs(t, uav.z, uav.vz, uav.u_act, float(st.z), float(st.zd), float(st.zdd),
-                  bool(deck.is_quiet(t)))
+                  bool(deck.is_quiet(t)), cue)
         if n % sup_every == 0:
             fc = pred.forecast(t)
         ap.mode = arbiter.auto_mode
@@ -68,7 +69,8 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
         int_dev += abs(u - u_pilot) * dt
         u_prev = u
         if log:
-            for k, v in zip(logs, (t, uav.z, uav.vz, float(st.z), u, u_pilot, u_auto, a_out.alpha, a_out.margin)):
+            for k, v in zip(logs, (t, uav.z, uav.vz, float(st.z), u, u_pilot, u_auto, a_out.alpha, a_out.margin,
+                                   float(bool(a_out.info.get("cue"))), float(obs.quiet_now))):
                 logs[k].append(v)
         h_old = uav.z - float(st.z)
         z_old, vz_old = uav.z, uav.vz

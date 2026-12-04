@@ -30,6 +30,8 @@ ax[1].plot(L["t"], L["u"], "k", lw=1, label="u áp dụng")
 ax[1].set_ylabel("m/s²"); ax[1].legend(); ax[1].grid(alpha=.3)
 ax[2].plot(L["t"], L["alpha"], label="α")
 ax[2].plot(L["t"], L["margin"], label="biên")
+ax[2].fill_between(L["t"], -0.5, -0.5 + 0.4 * L["quiet"], color="#00b894", alpha=.4, label="sàn yên (thật)")
+ax[2].fill_between(L["t"], -1.0, -1.0 + 0.4 * L["cue"], color="#257de0", alpha=.5, label="GO")
 ax[2].set_xlabel("t [s]"); ax[2].legend(); ax[2].grid(alpha=.3)
 fig.suptitle(f"{a.arbiter} / {a.pilot} / {a.sea} / seed {a.seed}: landed={r['landed']} "
              f"v_close={r['v_close']:.2f} quiet={r['quiet_td']} hard={r['hard']}")

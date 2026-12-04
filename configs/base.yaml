@@ -48,12 +48,16 @@ autopilot:
   kd: 4.0
   replan_dt: 0.5
   quiet_hold: 0.6      # s, cửa sổ yên tối thiểu quanh thời điểm chạm
+  h_arrest: 0.5        # m trên đỉnh dải dự báo khi chỉ chặn đà hạ (giành quyền vì sàn sắp không yên)
 
 pilots:
-  normal:   {delay: [0.3, 0.8], v_final: [0.2, 0.5], v_approach: [0.8, 1.2], kt: 0.6, noise: 0.3, flare_h: 2.0, waits_quiet: true,  dropout: false, hesitant: false}
-  hasty:    {delay: [0.3, 0.6], v_final: [0.6, 1.0], v_approach: [1.5, 2.0], kt: 0.9, noise: 0.5, flare_h: 1.0, waits_quiet: false, dropout: false, hesitant: false}
-  hesitant: {delay: [0.5, 0.8], v_final: [0.2, 0.4], v_approach: [0.5, 0.8], kt: 0.4, noise: 0.3, flare_h: 2.5, waits_quiet: true,  dropout: false, hesitant: true}
-  dropout:  {delay: [0.3, 0.8], v_final: [0.2, 0.5], v_approach: [0.8, 1.2], kt: 0.6, noise: 0.3, flare_h: 2.0, waits_quiet: true,  dropout: true,  hesitant: false, dropout_len: 1.0}
+  # khi có hiển thị GO (follows_cue): chờ ở h_wait, hạ theo tốc độ hiển thị (cue_pilot áp cho mọi kiểu)
+  normal:   {follows_cue: true, delay: [0.3, 0.8], v_final: [0.2, 0.5], v_approach: [0.8, 1.2], kt: 0.6, noise: 0.3, flare_h: 2.0, waits_quiet: true,  dropout: false, hesitant: false}
+  hasty:    {follows_cue: false, delay: [0.3, 0.6], v_final: [0.6, 1.0], v_approach: [1.5, 2.0], kt: 0.9, noise: 0.5, flare_h: 1.0, waits_quiet: false, dropout: false, hesitant: false}
+  hesitant: {follows_cue: true, delay: [0.5, 0.8], v_final: [0.2, 0.4], v_approach: [0.5, 0.8], kt: 0.4, noise: 0.3, flare_h: 2.5, waits_quiet: true,  dropout: false, hesitant: true}
+  dropout:  {follows_cue: true, delay: [0.3, 0.8], v_final: [0.2, 0.5], v_approach: [0.8, 1.2], kt: 0.6, noise: 0.3, flare_h: 2.0, waits_quiet: true,  dropout: true,  hesitant: false, dropout_len: 1.0}
+
+cue_pilot: {h_wait: 1.1, h_wait_max: 1.5, v_descent: 0.45}
 
 arbiters:
   threshold:           # (b)
@@ -66,13 +70,17 @@ arbiters:
     gamma: 2.0
     deck_acc_bound: auto   # auto = max |z̈_pad| của mô hình sóng (bảo thủ)
   recoverable:         # (c)
-    tau_look: 0.7
+    tau_look: 0.3
     alpha_rate: 5.0    # 1/s  (0 -> 1 trong 0.2 s)
     m_take: 0.0
     m_release: 0.3
     n_release: 25      # chu kỳ giám sát liên tiếp (0.5 s)
     k_takeover_land: 3 # sau K lần giành quyền -> autopilot hạ luôn
     t_stuck: 8.0       # s giữ quyền liên tục mà chưa trả được -> autopilot hạ luôn (dùng cho cả b)
+    t_stuck_quiet: 15.0  # s, như trên khi lý do là sàn sắp không yên
+    t_patience: 60.0     # s, quá thời gian này chưa hạ -> bộ giám sát giao autopilot hạ (chỉ c)
+    reason_aware: true   # phân loại lý do giành quyền (bản cải tiến)
+    cue: {enabled: true, v_descent: 0.45, delay: 1.0, quiet_slack: 0.4, horizon: 5.0}   # tín hiệu GO cho phi công (kiểu LPD) dựa trên dự báo
 
 mc:
   n_runs: 500

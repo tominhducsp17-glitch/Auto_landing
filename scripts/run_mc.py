@@ -1,11 +1,14 @@
 """M7 — Monte Carlo 1D: arbiter × phi công × sea state × n lần. Cùng seed giữa các arbiter (so sánh cặp).
 Dùng: python scripts/run_mc.py --name mc_base [--n 500] [--set key=val ...]
 Kết quả: results/<ngày>_<name>/ {config_used.yaml, raw.json, summary.json, summary.md}
+--merge-from <dir>: lấy raw.json cũ, thay phần của các arbiter vừa chạy lại (giữ phần còn lại).
 """
 import argparse
 import itertools
 import json
+import sys
 import time
+from pathlib import Path
 from multiprocessing import Pool
 
 import yaml
@@ -47,6 +50,7 @@ if __name__ == "__main__":
     ap.add_argument("--pilots", default=None)
     ap.add_argument("--seas", default=None)
     ap.add_argument("--set", nargs="*")
+    ap.add_argument("--merge-from", default=None)
     a = ap.parse_args()
     ov = parse_set(a.set)
     cfg = load_config(overrides=ov)
@@ -58,9 +62,23 @@ if __name__ == "__main__":
     d = make_result_dir(a.name, {**cfg, "mc_run": {"n": n, "arbiters": arbs, "pilots": pils, "seas": seas, "overrides": ov}})
     jobs = [(arb, pil, sea, s, ov) for sea, pil, arb in itertools.product(seas, pils, arbs) for s in range(n)]
     t0 = time.time()
+    R, step = [], max(1, len(jobs) // 40)
     with Pool(mc["workers"]) as pool:
-        R = pool.map(one, jobs, chunksize=20)
-    print(f"{len(R)} episodes in {time.time()-t0:.0f}s")
+        for r in pool.imap_unordered(one, jobs, chunksize=10):
+            R.append(r)
+            k = len(R)
+            if k % step == 0 or k == len(jobs):
+                el = time.time() - t0
+                eta = el / k * (len(jobs) - k)
+                bar = "#" * int(30 * k / len(jobs))
+                print(f"\r[{bar:<30}] {k}/{len(jobs)}  {el:.0f}s  ETA {eta:.0f}s", end="", file=sys.stderr, flush=True)
+    print(f"\n{len(R)} episodes in {time.time()-t0:.0f}s", flush=True)
+    if a.merge_from:
+        old = json.loads((Path(a.merge_from) / "raw.json").read_text())
+        R = [r for r in old if r["arbiter"] not in arbs] + R
+        arbs = list(dict.fromkeys(r["arbiter"] for r in old)) + [x for x in arbs if x not in {r["arbiter"] for r in old}]
+        pils = list(dict.fromkeys(r["pilot"] for r in old)); seas = list(dict.fromkeys(r["sea"] for r in old))
+        print(f"merged with {a.merge_from}: {len(R)} episodes")
     (d / "raw.json").write_text(json.dumps(R))
     summ = {}
     lines = ["| SS | phi công | arbiter | chạm cứng % | loại v % | loại yên % | hạ được % | phi công tự hạ % | v_khép | t hạ (s) | số lần giành | ∫α (s) | ∫\\|u−u_p\\| | max Δu |",

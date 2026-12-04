@@ -21,7 +21,7 @@ def summarize(R):
     L = [r for r in R if r["landed"]]
     f = lambda k: np.mean([r[k] for r in R])
     vc = [r["v_close"] for r in L] or [np.nan]
-    return (f"landed={f('landed'):.2f} hard={f('hard'):.3f} (v={f('hard_v'):.3f}, q={f('hard_q'):.3f}) "
+    return (f"landed={f('landed'):.2f} pilotLanded={f('pilot_landed'):.2f} hard={f('hard'):.3f} (v={f('hard_v'):.3f}, q={f('hard_q'):.3f}) "
             f"vclose med={np.median(vc):.2f} p95={np.percentile(vc,95):.2f} t_td={np.nanmedian([r['t_td'] for r in R]):.1f} "
             f"sw={f('switches'):.2f} ∫α={f('int_alpha'):.1f} ∫|Δu|={f('int_dev'):.1f} maxΔu={f('max_du'):.2f}")
 

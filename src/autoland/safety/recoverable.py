@@ -116,3 +116,38 @@ def rollout_margin(z: float, vz: float, u_act: float, alpha0: float, u_pilot: fl
         vz += (u_act - g) * dt
         z += vz * dt
     return p.v_land + min_gap, {"contact": False, "min_gap": min_gap}
+
+
+def pilot_intent_rollout(z: float, vz: float, u_act: float, u_pilot: float, fc: Forecast, p: SafetyParams,
+                         t_offset: float, tau_hold: float, kd: float = 2.0,
+                         v_rel_cmd: float | None = None, quiet_slack: float = 0.0,
+                         horizon: float | None = None) -> tuple[bool, dict]:
+    """Dự đoán ý định phi công (không cứu): giữ lệnh hiện tại trong tau_hold, sau đó giữ vận tốc TƯƠNG ĐỐI đã đạt.
+    Trả (True, info) nếu phi công sẽ chạm MỀM (≤ v_L, theo dải trên) vào sàn được dự báo YÊN trong horizon.
+    Dùng để trả quyền đúng lúc phi công đang muốn hạ vào một cửa sổ an toàn."""
+    c = _prep(fc, p)
+    dt, dtf, n = p.dt, c["dtf"], c["n"]
+    zu, zdu, zdd, quiet = c["zu"], c["zdu"], c["zdd"], c["quiet"]
+    zd_mean = fc.zd
+    lag = 1.0 - math.exp(-dt / p.tau_u) if p.tau_u > 0 else 1.0
+    v_rel_hold = None
+    for k in range(int((p.T if horizon is None else horizon) / dt)):
+        tau = k * dt
+        i = min(int((t_offset + tau) / dtf + 0.5), n - 1)
+        if z - zu[i] <= 0.0:
+            closing = zdu[i] - vz
+            j = min(i + int(quiet_slack / dtf + 0.5), n - 1)
+            q_ok = all(quiet[i:j + 1])            # sàn còn yên thêm quiet_slack sau lúc chạm
+            ok = q_ok and closing <= p.v_land
+            return ok, {"contact": True, "quiet": q_ok, "closing": closing, "tau": tau}
+        if tau < tau_hold:
+            u_c = u_pilot
+        else:
+            if v_rel_hold is None:
+                v_rel_hold = vz - float(zd_mean[i]) if v_rel_cmd is None else v_rel_cmd
+            u_c = p.g + zdd[i] + kd * (float(zd_mean[i]) + v_rel_hold - vz)
+        u_c = min(max(u_c, p.u_min), p.u_max)
+        u_act += (u_c - u_act) * lag
+        vz += (u_act - p.g) * dt
+        z += vz * dt
+    return False, {"contact": False}

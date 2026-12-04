@@ -16,6 +16,7 @@ class Obs:
     zd_pad: float
     zdd_pad: float
     quiet_now: bool
+    cue: bool | None = None   # tín hiệu 'GO' từ bộ giám sát (None = không có hiển thị)
 
     @property
     def h(self) -> float:
