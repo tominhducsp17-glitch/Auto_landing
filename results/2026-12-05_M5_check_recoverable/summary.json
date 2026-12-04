@@ -1,0 +1,11 @@
+{
+  "n": 10000,
+  "c_labeled_recoverable": 8952,
+  "c_failures_among_recoverable": 0,
+  "c_failure_rate_near_outside(-0.3<m<0)": 0.05555555555555555,
+  "b_labeled_safe": 9555,
+  "b_velocity_failures_among_safe": 62,
+  "accepted_by_c_rejected_by_b": 0,
+  "accepted_by_b_rejected_by_c": 603,
+  "rollout_call_ms_median": 0.14602747978642583
+}

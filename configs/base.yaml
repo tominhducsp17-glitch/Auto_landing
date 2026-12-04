@@ -34,7 +34,9 @@ safety:
   v_land: 0.8          # m/s, tốc độ khép cho phép khi chạm (v_L) < v_hard
   brake_frac: 0.7      # bộ cứu dùng 70% biên gia tốc
   quiet_margin_deg: 0.3  # biên an toàn cho cờ sàn yên khi xét bằng dự báo
-  rollout_dt: 0.05
+  rollout_dt: 0.02
+  contact_buffer: 0.05  # m, coi khe hở < giá trị này là chạm (bù sai số mô hình)
+  band_scale: 1.25     # nhân dải bất định khi kiểm tra an toàn
   rollout_T: 3.0       # s
   climb_v: 0.6         # m/s, bộ cứu leo tới vận tốc tương đối này
 
