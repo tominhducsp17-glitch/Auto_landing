@@ -26,7 +26,7 @@ def intro_card(W, H, S):
     mx = lambda a, k: max(S[f"{s}/{p}/{a}"][k][0] for s in ("ss3", "ss4", "ss5") for p in P)
     im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
-    y = H // 2 - 430
+    y = H // 2 - 470
     d.text((70, y), "Auto Landing — prototype 1D", font=font(52, True), fill=FG); y += 100
     for ln in ["Chuyển quyền phi công ↔ autopilot khi drone hạ",
                "cánh xuống sàn tàu dao động theo sóng."]:
@@ -42,7 +42,7 @@ def intro_card(W, H, S):
     rows = [("Chạm cứng (TB 3 cấp sóng)",
              f"{np.mean([m(s, 'threshold', 'hard') for s in ('ss3', 'ss4', 'ss5')]):.1f}%",
              f"{np.mean([m(s, 'recoverable', 'hard') for s in ('ss3', 'ss4', 'ss5')]):.1f}%"),
-            ("Phi công tự hạ, SS4", f"{m('ss4', 'threshold', 'pilot_landed'):.0f}%",
+            ("Phi công tự hạ, biển cấp 4 (SS4)", f"{m('ss4', 'threshold', 'pilot_landed'):.0f}%",
              f"{m('ss4', 'recoverable', 'pilot_landed'):.0f}%"),
             ("Bước nhảy lệnh lớn nhất", f"{mx('threshold', 'max_du'):.1f} m/s²", f"{mx('recoverable', 'max_du'):.1f} m/s²")]
     d.text((760, y), "(b)", font=font(28, True), fill=MUTED)
@@ -53,7 +53,9 @@ def intro_card(W, H, S):
         d.text((980, y), c, font=font(28, True), fill=ACC)
         y += 50
     y += 50
-    for ln in ["Video: 3 tình huống, trái = (b), phải = (c), cùng sóng + cùng phi công.",
+    for ln in ["SS3/SS4/SS5 = cấp trạng thái biển (sea state) 3/4/5:",
+               "  êm → động; sóng ~0,35 / 0,65 / 1,0 m; sàn yên 82 / 54 / 35% thời gian.",
+               "Video: 3 tình huống, trái = (b), phải = (c), cùng sóng + cùng phi công.",
                "Drone xanh = phi công điều khiển, cam = autopilot."]:
         d.text((70, y), ln, font=font(25), fill=MUTED); y += 40
     return np.asarray(im)

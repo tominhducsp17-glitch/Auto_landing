@@ -25,6 +25,11 @@ LABELS = {"pilot_only": "(a) Phi công thuần", "threshold": "(b) Chuyển cứ
           "autopilot_only": "(d) Autopilot thuần"}
 C_PILOT = np.array([0x25, 0x7d, 0xe0]) / 255     # xanh: phi công
 C_AUTO = np.array([0xf4, 0x72, 0x30]) / 255      # cam: autopilot
+# mô tả cấp sóng: Hs heave theo configs/sea/*.yaml; % thời gian sàn yên đo ở M1
+SEA_DESC = {"ss3": "SS3 — biển cấp 3 (êm): sóng ~0,35 m, sàn yên 82% thời gian",
+            "ss4": "SS4 — biển cấp 4 (vừa): sóng ~0,65 m, sàn yên 54% thời gian",
+            "ss5": "SS5 — biển cấp 5 (động): sóng ~1,0 m, sàn yên 35% thời gian"}
+PILOT_VI = {"normal": "bình thường", "hasty": "hấp tấp", "hesitant": "do dự", "dropout": "mất lệnh tạm thời"}
 DECK0 = 1.6      # độ cao mặt sàn trung bình so với mặt nước (m)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONTB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -195,8 +200,10 @@ if __name__ == "__main__":
             t = i * a.speed / a.fps
             fr = np.concatenate([p.frame(t) for p in panels], axis=1)
             head = Image.new("RGB", (fr.shape[1], 40), (25, 25, 25))
-            ImageDraw.Draw(head).text((12, 9), f"Cùng sóng {a.sea.upper()}, cùng phi công giả lập '{a.pilot}' (seed {a.seed})"
-                                      f" · phát lại mô phỏng 1D · tốc độ x{a.speed:g}", font=head_f, fill=(240, 240, 240))
+            hd = ImageDraw.Draw(head)
+            hd.text((12, 9), SEA_DESC.get(a.sea, a.sea.upper()), font=head_f, fill=(242, 166, 0))
+            hd.text((fr.shape[1] - 12, 9), f"phi công {PILOT_VI.get(a.pilot, a.pilot)} · seed {a.seed}",
+                    font=head_f, fill=(240, 240, 240), anchor="ra")
             fr = np.concatenate([np.asarray(head), fr], axis=0)
             w.append_data(fr)
             if i == n_fr - 1:
