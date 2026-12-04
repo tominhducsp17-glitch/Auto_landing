@@ -1,4 +1,4 @@
-# Báo cáo tiến độ — Auto Landing (prototype 1D)
+# Báo cáo tiến độ — Auto Landing (prototype 1D + MuJoCo 3D)
 
 *Cập nhật 2026-12-05. File này tóm tắt toàn bộ những gì đã làm, để người đọc (hoặc trợ lý AI đọc repo) nắm được dự án đang ở đâu.
 Mọi con số dưới đây lấy từ các lần chạy có lưu trong `results/` (kèm `config_used.yaml` và git hash).*
@@ -135,9 +135,28 @@ git vì dung lượng; khung cuối ở `results/2026-12-05_report_video/poster.
 - `video_normal_ss5_s56`: tương tự ở sóng cấp 5.
 - `video_hasty_ss5_s110`: (b) giành quyền muộn và chạm khi sàn đang lắc (chạm cứng); (c) chạm mềm.
 
+### 5.4 Mô phỏng MuJoCo 3D (Pha 3: M8–M11)
+Bộ phân xử, phi công giả lập, autopilot và bộ dự báo **dùng lại nguyên code 1D**; chỉ thay mô hình phương tiện
+(`run_episode(..., backend="3d")`).
+- **Scene (M8, `src/autoland/mj/scene.py`):** quadrotor 1,5 kg dựng bằng MJCF (khớp tự do; lực đẩy tổng có trễ bậc 1
+  τ = 0,08 s và cùng giới hạn [0,3g; 1,6g] như 1D; 3 mô-men thân). Sàn là thân có 3 khớp (heave, roll, pitch), mỗi bước 2 ms được
+  đặt đúng vị trí và vận tốc theo mô hình sóng, nên tiếp xúc có vận tốc thật. Chỉ 4 chân càng va chạm với mặt sàn; chạm được phát
+  hiện từ tiếp xúc MuJoCo. Kiểm tra: treo 10 s lệch 0 cm; khi bị ép xuống sàn, xuyên < 6 mm và nảy < 2 cm (gồm cả hình học sàn
+  nghiêng).
+- **Điều khiển (M9, `mj/controller3d.py`):** kênh đứng nhận thẳng lệnh u từ bộ phân xử (cùng nghĩa với 1D); kênh ngang giữ x, y trên
+  tâm sàn bằng PD; tư thế điều khiển hình học trên SO(3). Bậc thang 1 m: theo z vọt lố 0,3%, xác lập 1,3 s; theo x vọt lố 0,7%,
+  xác lập 1,7 s; khi hạ trên sàn SS4, lệch x, y gần 0.
+- **Khớp 1D ↔ 3D (M10, `scripts/check_3d_vs_1d.py`):** 50 seed × 4 logic × 2 kiểu phi công (normal, hasty) cho mỗi cấp sóng.
+  Kết cục (hạ được, chạm cứng, phi công tự hạ) trùng nhau ở **96% (SS3), 95% (SS4), 93% (SS5)** số episode. Tỉ lệ tổng gần như
+  giữ nguyên: (c) với phi công normal 0% chạm cứng trên cả 3D. `results/2026-12-05_M10_3d_vs_1d_ss*/summary.md`.
+- **Video 3D (M11):** `scripts/render_video.py --backend 3d` dựng lại đúng mô hình vật lý và phát trạng thái đã log (drone nghiêng,
+  x, y và tiếp xúc thật); overlay thêm biên an toàn còn lại của (c). Ba tình huống như mục 5.3 cho cùng kết cục trên 3D; ca hasty,
+  (b) chạm còn mạnh hơn (1,49 m/s). Video ghép: `results/2026-12-05_report_video_3d/` (mp4 không đưa lên git; có poster.png).
+
 ## 6. Hạn chế hiện tại và bước tiếp theo
 
-**Hạn chế (prototype):** mô hình 1D (chỉ kênh đứng); bộ dự báo là "oracle + lỗi tổng hợp", chưa phải bộ dự báo học từ dữ liệu;
+**Hạn chế (prototype):** Monte Carlo lớn mới chạy trên 1D (3D mới kiểm khớp 50 seed/cấu hình); sàn chưa có chuyển động ngang
+(surge/sway/yaw); bộ dự báo là "oracle + lỗi tổng hợp", chưa phải bộ dự báo học từ dữ liệu;
 phi công là mô hình giả lập; tham số chưa tối ưu.
 
 **Đã biết, sẽ xử lý ở bản đầy đủ:**
@@ -148,8 +167,7 @@ phi công là mô hình giả lập; tham số chưa tối ưu.
    thành mốc theo pin.
 3. Tín hiệu GO và quy tắc 60 s hiện chỉ có ở (c); khi viết bài sẽ thêm biến thể (b) có cùng các cơ chế này để so sánh tách bạch.
 
-**Bước tiếp theo:** mở rộng lên 3D trong MuJoCo (quadrotor đầy đủ, sàn 6 bậc tự do, bộ phân xử dùng lại nguyên code); bộ dự báo
-thực tế hơn; thí nghiệm độ nhạy (sai số dự báo, trễ phi công, τ_look); sau đó viết bài.
+**Bước tiếp theo:** Monte Carlo trên 3D; sàn 6 bậc tự do; bộ dự báo thực tế hơn (học từ chuỗi sóng); thí nghiệm độ nhạy (sai số dự báo, trễ phi công, τ_look); sau đó viết bài.
 
 ## 7. Lịch sử kết quả
 
@@ -160,7 +178,9 @@ thực tế hơn; thí nghiệm độ nhạy (sai số dự báo, trễ phi côn
 | `results/2026-12-05_mc_base/` | MC đầu tiên (τ_look = 0,7 s, chưa có GO / phân loại lý do). Đã cũ |
 | `results/2026-12-05_mc_v2/` | Chạy lại (c) sau cải tiến. Đã cũ (b chưa sửa) |
 | **`results/2026-12-05_mc_v3/`** | **Kết quả hiện hành**: chạy lại (b) sau khi sửa "cứu xong rồi mới hạ", ghép với (c) của v2. Các baseline (a), (b′), (d) không đổi giữa các phiên bản (đã kiểm tra tái lập 72/72 episode trùng khớp) |
-| `results/2026-12-05_video_*/` | Poster + config của các video |
+| `results/2026-12-05_video_*/`, `results/2026-12-05_report_video/` | Video phát lại 1D (poster + config) |
+| `results/2026-12-05_M10_3d_vs_1d_ss3|ss4|ss5/` | Khớp kết cục 1D ↔ 3D (mục 5.4) |
+| `results/2026-12-05_video3d_*/`, `results/2026-12-05_report_video_3d/` | Video MuJoCo 3D |
 
 ## 8. Chạy lại
 
@@ -171,5 +191,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 .venv/bin/python scripts/run_mc.py --name mc                    # mục 5.2 (30 000 lần, ~15–20 phút / 14 luồng)
 .venv/bin/python scripts/plot_mc.py results/<ngày>_mc
 MUJOCO_GL=egl .venv/bin/python scripts/render_video.py --pilot normal --sea ss4 --seed 14
+.venv/bin/python scripts/check_3d_vs_1d.py --n 50 --sea ss4      # mục 5.4 (khớp 1D ↔ 3D)
+MUJOCO_GL=egl .venv/bin/python scripts/render_video.py --backend 3d --pilot normal --sea ss4 --seed 14
 ```
 Mọi tham số ở `configs/base.yaml` (+ `configs/sea/ss*.yaml`). Ghi đè từ dòng lệnh: `--set arbiters.recoverable.tau_look=0.5`.

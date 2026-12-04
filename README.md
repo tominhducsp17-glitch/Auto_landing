@@ -9,7 +9,7 @@ pha trộn lệnh có giới hạn tốc độ, hysteresis khi trả quyền.
 
 Prototype 1D (kênh đứng, numpy): Monte Carlo 30 000 lần hạ (5 logic × 4 kiểu phi công × 3 cấp sóng × 500), kết quả ở
 `results/2026-12-05_mc_v3/` (summary.md, mc_overview.png). Video MuJoCo phát lại quỹ đạo 1D, (b) và (c) cạnh nhau.
-Bản MuJoCo 3D có động lực học đầy đủ ở bước sau.
+Backend MuJoCo 3D (quadrotor đầy đủ + sàn 3 bậc tự do) dùng lại nguyên bộ phân xử; kết cục khớp 1D ở 93–96% episode.
 
 | Logic | Mô tả |
 |---|---|
@@ -26,8 +26,9 @@ Kết quả từng mốc nằm trong `results/<ngày>_<tên>/` (kèm config đã
 src/autoland/  deck/ (phổ JONSWAP, chuyển động sàn, bộ dự báo + dải bất định)
                vehicle/ (UAV 1D)  pilots/ (phi công giả lập 4 kiểu)  autopilot/ (chọn thời điểm chạm theo dự báo)
                safety/ (tập phục hồi được)  arbiter/ (a, b, b′, c, d — dùng chung 1D/3D)  sim/ (episode, factory)
+               mj/ (MuJoCo 3D: scene, controller3d, uav3d)
 configs/       base.yaml + sea/ss3|ss4|ss5.yaml   (mọi tham số)
-scripts/       run_mc.py, plot_mc.py, plot_episode.py, check_recoverable.py, quick_stats.py, render_video.py, make_report_video.py
+scripts/       run_mc.py, plot_mc.py, plot_episode.py, check_recoverable.py, quick_stats.py, render_video.py, make_report_video.py, check_3d_vs_1d.py
 tests/         pytest
 ```
 

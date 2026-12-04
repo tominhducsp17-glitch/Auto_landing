@@ -22,7 +22,7 @@ def font(sz, bold=False):
 BASE = {"cbf": ("(b′)", "(b′) CBF không dự báo"), "threshold": ("(b)", "(b) chuyển cứng")}
 
 
-def intro_card(W, H, S, base="cbf"):
+def intro_card(W, H, S, base="cbf", title="Auto Landing — prototype 1D"):
     """Thẻ duy nhất: bài toán 1 câu, ý tưởng (c), cách đọc video, 3 con số chính từ Monte Carlo."""
     P = ["normal", "hasty", "hesitant", "dropout"]
     m = lambda sea, a, k: 100 * np.mean([S[f"{sea}/{p}/{a}"][k][0] for p in P])
@@ -30,7 +30,7 @@ def intro_card(W, H, S, base="cbf"):
     im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
     y = H // 2 - 470
-    d.text((70, y), "Auto Landing — prototype 1D", font=font(52, True), fill=FG); y += 100
+    d.text((70, y), title, font=font(52, True), fill=FG); y += 100
     for ln in ["Chuyển quyền phi công ↔ autopilot khi drone hạ",
                "cánh xuống sàn tàu dao động theo sóng."]:
         d.text((70, y), ln, font=font(32), fill=FG); y += 48
@@ -42,7 +42,7 @@ def intro_card(W, H, S, base="cbf"):
         d.text((70, y), ln, font=font(30), fill=FG); y += 46
     y += 40
     bs, bl = BASE[base]
-    d.text((70, y), f"Monte Carlo 30 000 lần hạ — {bl} vs (c)", font=font(30, True), fill=FG); y += 60
+    d.text((70, y), f"Monte Carlo 1D, 30 000 lần hạ — {bl} vs (c)", font=font(30, True), fill=FG); y += 60
     seas = {"ss3": "Chạm cứng, biển cấp 3 (SS3)", "ss4": "Chạm cứng, biển cấp 4 (SS4)", "ss5": "Chạm cứng, biển cấp 5 (SS5)"}
     rows = [(lab, f"{m(s_, base, 'hard'):.1f}%", f"{m(s_, 'recoverable', 'hard'):.1f}%") for s_, lab in seas.items()]
     rows.append(("Bước nhảy lệnh lớn nhất", f"{mx(base, 'max_du'):.1f} m/s²", f"{mx('recoverable', 'max_du'):.1f} m/s²"))
@@ -68,6 +68,7 @@ if __name__ == "__main__":
     ap.add_argument("videos", nargs="+")
     ap.add_argument("--out", required=True)
     ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--title", default="Auto Landing — prototype 1D")
     ap.add_argument("--speed", type=float, default=1.2, help="tua nhanh toàn video (ffmpeg setpts)")
     ap.add_argument("--baseline", default="cbf", choices=list(BASE))
     ap.add_argument("--intro", type=float, default=6.0, help="giây cho thẻ mở đầu (0 = bỏ)")
@@ -85,7 +86,7 @@ if __name__ == "__main__":
     path = out / "auto_landing_prototype_report.mp4"
     with imageio.get_writer(path, fps=a.fps, codec="libx264", quality=7, macro_block_size=8) as wr:
         if a.intro > 0:
-            card = intro_card(W, H, S, a.baseline)
+            card = intro_card(W, H, S, a.baseline, a.title)
             for _ in range(int(a.intro * a.fps)):
                 wr.append_data(card)
         for i in range(n):

@@ -73,8 +73,8 @@ SCENE = f"""
 """
 
 
-def simulate(cfg, seed, arb_name, pilot_name):
-    r = run_episode(cfg, seed, make_arbiter(arb_name, cfg), make_pilot(pilot_name, cfg), log=True)
+def simulate(cfg, seed, arb_name, pilot_name, backend="1d"):
+    r = run_episode(cfg, seed, make_arbiter(arb_name, cfg), make_pilot(pilot_name, cfg), log=True, backend=backend)
     deck = DeckMotion.from_config(cfg, episode_rngs(seed)[0])   # cùng rng -> cùng sóng
     st = deck.state(r["log"]["t"])
     r["log"]["roll"], r["log"]["pitch"] = np.asarray(st.roll), np.asarray(st.pitch)
@@ -82,9 +82,14 @@ def simulate(cfg, seed, arb_name, pilot_name):
 
 
 class Panel:
-    def __init__(self, res, arb, W, H):
+    def __init__(self, res, arb, W, H, cfg=None, backend="1d"):
         self.r, self.arb, self.L = res, arb, res["log"]
-        self.m = mujoco.MjModel.from_xml_string(SCENE)
+        self.b3 = backend == "3d"
+        if self.b3:     # dựng lại đúng mô hình vật lý 3D rồi đặt trạng thái đã log (quadrotor nghiêng thật, x/y thật)
+            from autoland.mj.scene import build_xml
+            self.m = mujoco.MjModel.from_xml_string(build_xml(cfg))
+        else:
+            self.m = mujoco.MjModel.from_xml_string(SCENE)
         self.d = mujoco.MjData(self.m)
         self.ren = mujoco.Renderer(self.m, H, W)
         self.cam = mujoco.MjvCamera()
@@ -102,12 +107,17 @@ class Panel:
         done = t >= L["t"][self.n_end] and self.r["landed"]
         zp, roll, pitch = L["z_pad"][k], L["roll"][k], L["pitch"][k]
         z = L["z"][k] if not done else zp
+        if self.b3:
+            self.d.qpos[0:3] = [zp, roll, pitch]
+            self.d.qpos[3:10] = L["pose"][k]
+            z = L["z"][k]
         q = np.zeros(4)
         mujoco.mju_euler2Quat(q, np.array([roll, pitch, 0.0]), "xyz")
-        self.d.mocap_pos[0] = [0, 0, DECK0 + zp]
-        self.d.mocap_quat[0] = q
-        self.d.mocap_pos[1] = [0, 0, DECK0 + z]
-        self.d.mocap_quat[1] = q if done else [1, 0, 0, 0]
+        if not self.b3:
+            self.d.mocap_pos[0] = [0, 0, DECK0 + zp]
+            self.d.mocap_quat[0] = q
+            self.d.mocap_pos[1] = [0, 0, DECK0 + z]
+            self.d.mocap_quat[1] = q if done else [1, 0, 0, 0]
         a = float(L["alpha"][k])
         c = (1 - a) * C_PILOT + a * C_AUTO
         for i, g in enumerate(self.cores):
@@ -134,6 +144,10 @@ class Panel:
         who = "PHI CÔNG" if a <= 0.0 else ("AUTOPILOT" if a >= 1.0 else f"PHA TRỘN α={a:.2f}")
         col = tuple(int(255 * x) for x in (1 - a) * C_PILOT + a * C_AUTO)
         dr.text((12, 38), "Điều khiển:", font=f, fill=(60, 60, 60))
+        if self.arb == "recoverable" and np.isfinite(L["margin"][k]) and not done:
+            mg = float(L["margin"][k])
+            dr.text((W - 12, 40), f"biên an toàn {mg:+.2f}", font=f, anchor="ra",
+                    fill=(0, 150, 100) if mg >= 0 else (200, 50, 50))
         dr.rectangle([112, 38, 112 + 200, 60], fill=col)
         dr.text((120, 39), who, font=f, fill=(255, 255, 255))
         v_cl = -(L["vz"][k] - (L["z_pad"][min(k + 1, self.n_end)] - L["z_pad"][k]) / (L["t"][1] - L["t"][0]))
@@ -179,16 +193,17 @@ if __name__ == "__main__":
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--W", type=int, default=640)
     ap.add_argument("--H", type=int, default=600)
+    ap.add_argument("--backend", default="1d", choices=["1d", "3d"])
     a = ap.parse_args()
     arbs = a.arbiters.split(",")
     name = a.name or f"video_{a.pilot}_{a.sea}_s{a.seed}"
     cfg = load_config(overrides={"sea_state": a.sea})
-    res = {arb: simulate(cfg, a.seed, arb, a.pilot) for arb in arbs}
+    res = {arb: simulate(cfg, a.seed, arb, a.pilot, a.backend) for arb in arbs}
     for arb, r in res.items():
         print(f"{arb}: landed={r['landed']} t_td={r['t_td']:.1f} v={r['v_close']:.2f} quiet={r['quiet_td']} "
               f"hard={r['hard']} pilot_landed={r['pilot_landed']} switches={r['switches']}")
     d = make_result_dir(name, {**cfg, "video": vars(a)})
-    panels = [Panel(res[arb], arb, a.W, a.H) for arb in arbs]
+    panels = [Panel(res[arb], arb, a.W, a.H, cfg, a.backend) for arb in arbs]
     T = max(r["log"]["t"][-1] for r in res.values()) + 2.5
     head_f = ImageFont.truetype(FONTB, 18)
     out = d / f"{name}.mp4"
@@ -202,7 +217,7 @@ if __name__ == "__main__":
             head = Image.new("RGB", (fr.shape[1], 40), (25, 25, 25))
             hd = ImageDraw.Draw(head)
             hd.text((12, 9), SEA_DESC.get(a.sea, a.sea.upper()), font=head_f, fill=(242, 166, 0))
-            hd.text((fr.shape[1] - 12, 9), f"phi công {PILOT_VI.get(a.pilot, a.pilot)} · seed {a.seed}",
+            hd.text((fr.shape[1] - 12, 9), f"phi công {PILOT_VI.get(a.pilot, a.pilot)} · seed {a.seed} · {'MuJoCo 3D' if a.backend == '3d' else 'phát lại 1D'}",
                     font=head_f, fill=(240, 240, 240), anchor="ra")
             fr = np.concatenate([np.asarray(head), fr], axis=0)
             w.append_data(fr)
