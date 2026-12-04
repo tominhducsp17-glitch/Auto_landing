@@ -8,3 +8,4 @@ results/**/*.npz
 .ipynb_checkpoints/
 docs/papers/
 
+results/**/raw.json
