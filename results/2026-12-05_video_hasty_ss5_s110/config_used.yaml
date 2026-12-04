@@ -1,0 +1,192 @@
+meta:
+  git: ca52cc3
+  created: '2026-12-05T01:46:43'
+seed: 0
+sim:
+  dt: 0.01
+  supervisor_dt: 0.02
+  t_max: 90.0
+  h0:
+  - 5.0
+  - 8.0
+  v0:
+  - -0.3
+  - 0.0
+vehicle:
+  g: 9.81
+  u_min_g: 0.3
+  u_max_g: 1.6
+  tau_u: 0.08
+touchdown:
+  v_hard: 1.0
+  roll_max_deg: 2.5
+  pitch_max_deg: 1.5
+sea_state: ss5
+predictor:
+  horizon: 6.0
+  dt: 0.05
+  sigma_rel: 0.05
+  tau_ref: 1.0
+  growth: 1.0
+  corr_time: 2.0
+  k_bound: 2.0
+safety:
+  v_land: 0.8
+  brake_frac: 0.7
+  quiet_margin_deg: 0.3
+  rollout_dt: 0.02
+  contact_buffer: 0.05
+  band_scale: 1.25
+  rollout_T: 3.0
+  climb_v: 0.6
+autopilot:
+  h_hold: 1.2
+  v_td: 0.3
+  descent_v: 0.8
+  kp: 6.0
+  kd: 4.0
+  replan_dt: 0.5
+  quiet_hold: 0.6
+  h_arrest: 0.5
+pilots:
+  normal:
+    follows_cue: true
+    delay:
+    - 0.3
+    - 0.8
+    v_final:
+    - 0.2
+    - 0.5
+    v_approach:
+    - 0.8
+    - 1.2
+    kt: 0.6
+    noise: 0.3
+    flare_h: 2.0
+    waits_quiet: true
+    dropout: false
+    hesitant: false
+  hasty:
+    follows_cue: false
+    delay:
+    - 0.3
+    - 0.6
+    v_final:
+    - 0.6
+    - 1.0
+    v_approach:
+    - 1.5
+    - 2.0
+    kt: 0.9
+    noise: 0.5
+    flare_h: 1.0
+    waits_quiet: false
+    dropout: false
+    hesitant: false
+  hesitant:
+    follows_cue: true
+    delay:
+    - 0.5
+    - 0.8
+    v_final:
+    - 0.2
+    - 0.4
+    v_approach:
+    - 0.5
+    - 0.8
+    kt: 0.4
+    noise: 0.3
+    flare_h: 2.5
+    waits_quiet: true
+    dropout: false
+    hesitant: true
+  dropout:
+    follows_cue: true
+    delay:
+    - 0.3
+    - 0.8
+    v_final:
+    - 0.2
+    - 0.5
+    v_approach:
+    - 0.8
+    - 1.2
+    kt: 0.6
+    noise: 0.3
+    flare_h: 2.0
+    waits_quiet: true
+    dropout: true
+    hesitant: false
+    dropout_len: 1.0
+cue_pilot:
+  h_wait: 1.1
+  h_wait_max: 1.5
+  v_descent: 0.45
+arbiters:
+  threshold:
+    v_th: 0.9
+    h_th: 1.0
+    h_quiet: 0.5
+    v_release: 0.4
+    h_release: 1.5
+  cbf:
+    gamma: 2.0
+    deck_acc_bound: auto
+  recoverable:
+    tau_look: 0.3
+    alpha_rate: 5.0
+    m_take: 0.0
+    m_release: 0.3
+    n_release: 25
+    k_takeover_land: 3
+    t_stuck: 8.0
+    t_stuck_quiet: 15.0
+    t_patience: 60.0
+    reason_aware: true
+    cue:
+      enabled: true
+      v_descent: 0.45
+      delay: 1.0
+      quiet_slack: 0.4
+      horizon: 5.0
+mc:
+  n_runs: 500
+  workers: 14
+  arbiters:
+  - pilot_only
+  - threshold
+  - cbf
+  - recoverable
+  - autopilot_only
+  pilots:
+  - normal
+  - hasty
+  - hesitant
+  - dropout
+  sea_states:
+  - ss3
+  - ss4
+  - ss5
+sea:
+  name: ss5
+  n_components: 5
+  heave:
+    hs: 1.0
+    tp: 9.0
+  roll:
+    amp_sig_deg: 6.0
+    tp: 10.0
+  pitch:
+    amp_sig_deg: 3.5
+    tp: 8.5
+  gamma_jonswap: 3.3
+video:
+  pilot: hasty
+  sea: ss5
+  seed: 110
+  arbiters: threshold,recoverable
+  name: video_hasty_ss5_s110
+  fps: 30
+  speed: 1.5
+  W: 640
+  H: 600

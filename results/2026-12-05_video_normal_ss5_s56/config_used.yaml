@@ -1,6 +1,6 @@
 meta:
-  git: 50ecc76
-  created: '2026-12-05T01:36:30'
+  git: ca52cc3
+  created: '2026-12-05T01:46:14'
 seed: 0
 sim:
   dt: 0.01

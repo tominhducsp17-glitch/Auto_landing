@@ -5,8 +5,10 @@ Bộ giám sát dựa trên **tập phục hồi được có điều kiện the
 pha trộn lệnh có giới hạn tốc độ, hysteresis khi trả quyền.
 
 ## Trạng thái
+**Báo cáo tiến độ đầy đủ (bài toán, phương pháp, kết quả, hạn chế, bước tiếp theo): [REPORT.md](REPORT.md).**
+
 Prototype 1D (kênh đứng, numpy): Monte Carlo 30 000 lần hạ (5 logic × 4 kiểu phi công × 3 cấp sóng × 500), kết quả ở
-`results/2026-12-05_mc_v2/` (summary.md, mc_overview.png). Video MuJoCo phát lại quỹ đạo 1D, (b) và (c) cạnh nhau.
+`results/2026-12-05_mc_v3/` (summary.md, mc_overview.png). Video MuJoCo phát lại quỹ đạo 1D, (b) và (c) cạnh nhau.
 Bản MuJoCo 3D có động lực học đầy đủ ở bước sau.
 
 | Logic | Mô tả |
@@ -25,7 +27,7 @@ src/autoland/  deck/ (phổ JONSWAP, chuyển động sàn, bộ dự báo + d�
                vehicle/ (UAV 1D)  pilots/ (phi công giả lập 4 kiểu)  autopilot/ (chọn thời điểm chạm theo dự báo)
                safety/ (tập phục hồi được)  arbiter/ (a, b, b′, c, d — dùng chung 1D/3D)  sim/ (episode, factory)
 configs/       base.yaml + sea/ss3|ss4|ss5.yaml   (mọi tham số)
-scripts/       run_mc.py, plot_mc.py, plot_episode.py, check_recoverable.py, quick_stats.py, render_video.py
+scripts/       run_mc.py, plot_mc.py, plot_episode.py, check_recoverable.py, quick_stats.py, render_video.py, make_report_video.py
 tests/         pytest
 ```
 
