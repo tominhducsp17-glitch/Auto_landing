@@ -34,13 +34,14 @@ class ThresholdArbiter(Arbiter):
         self.t_auto = self.t_auto + dt if self.auto else 0.0
         if self.takeovers >= self.k_land or self.t_auto > self.t_stuck:
             self.takeovers = max(self.takeovers, self.k_land)
-            self.auto, self.auto_mode = True, "land"
+            self.auto = True
+            # bị ép hạ: cứu xong (tốc độ khép nhỏ) rồi mới giao autopilot hạ — giống (c)
+            if self.auto_mode != "land" and obs.v_rel > -0.3:
+                self.auto_mode = "land"
         elif not self.auto:
             if (closing > c["v_th"] and h < c["h_th"]) or (h < c["h_quiet"] and not obs.quiet_now):
                 self.auto = True
                 self.takeovers += 1
-                if self.takeovers >= self.k_land:
-                    self.auto_mode = "land"
         elif closing < c["v_release"] and h > c["h_release"]:
             self.auto = False
         a = 1.0 if self.auto else 0.0
