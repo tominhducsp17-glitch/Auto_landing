@@ -1,6 +1,6 @@
 """Ghép các video so sánh (render_video.py) thành 1 video báo cáo KHỔ DỌC: các cặp (b)|(c) xếp chồng, phát đồng thời;
 clip ngắn hơn giữ khung cuối. Mở đầu bằng 1 thẻ tóm tắt ngắn.
-Dùng: python scripts/make_report_video.py results/<ngày>_mc_v3 <dir_video_1> <dir_video_2> ... --out results/<ngày>_report_video
+Dùng: python scripts/make_report_video.py results/<ngày>_mc_v3 <dir_video_1> ... --out results/<ngày>_report_video [--baseline cbf]
 """
 import argparse
 import json
@@ -19,7 +19,10 @@ def font(sz, bold=False):
     return ImageFont.truetype(FONTB if bold else FONT, sz)
 
 
-def intro_card(W, H, S):
+BASE = {"cbf": ("(b′)", "(b′) CBF không dự báo"), "threshold": ("(b)", "(b) chuyển cứng")}
+
+
+def intro_card(W, H, S, base="cbf"):
     """Thẻ duy nhất: bài toán 1 câu, ý tưởng (c), cách đọc video, 3 con số chính từ Monte Carlo."""
     P = ["normal", "hasty", "hesitant", "dropout"]
     m = lambda sea, a, k: 100 * np.mean([S[f"{sea}/{p}/{a}"][k][0] for p in P])
@@ -38,14 +41,12 @@ def intro_card(W, H, S):
                "báo GO khi sắp có cửa sổ sàn yên."]:
         d.text((70, y), ln, font=font(30), fill=FG); y += 46
     y += 40
-    d.text((70, y), "Monte Carlo 30 000 lần hạ — (b) chuyển cứng vs (c)", font=font(30, True), fill=FG); y += 60
-    rows = [("Chạm cứng (TB 3 cấp sóng)",
-             f"{np.mean([m(s, 'threshold', 'hard') for s in ('ss3', 'ss4', 'ss5')]):.1f}%",
-             f"{np.mean([m(s, 'recoverable', 'hard') for s in ('ss3', 'ss4', 'ss5')]):.1f}%"),
-            ("Phi công tự hạ, biển cấp 4 (SS4)", f"{m('ss4', 'threshold', 'pilot_landed'):.0f}%",
-             f"{m('ss4', 'recoverable', 'pilot_landed'):.0f}%"),
-            ("Bước nhảy lệnh lớn nhất", f"{mx('threshold', 'max_du'):.1f} m/s²", f"{mx('recoverable', 'max_du'):.1f} m/s²")]
-    d.text((760, y), "(b)", font=font(28, True), fill=MUTED)
+    bs, bl = BASE[base]
+    d.text((70, y), f"Monte Carlo 30 000 lần hạ — {bl} vs (c)", font=font(30, True), fill=FG); y += 60
+    seas = {"ss3": "Chạm cứng, biển cấp 3 (SS3)", "ss4": "Chạm cứng, biển cấp 4 (SS4)", "ss5": "Chạm cứng, biển cấp 5 (SS5)"}
+    rows = [(lab, f"{m(s_, base, 'hard'):.1f}%", f"{m(s_, 'recoverable', 'hard'):.1f}%") for s_, lab in seas.items()]
+    rows.append(("Bước nhảy lệnh lớn nhất", f"{mx(base, 'max_du'):.1f} m/s²", f"{mx('recoverable', 'max_du'):.1f} m/s²"))
+    d.text((760, y), bs, font=font(28, True), fill=MUTED)
     d.text((980, y), "(c)", font=font(28, True), fill=ACC); y += 50
     for lab, b, c in rows:
         d.text((70, y), lab, font=font(28), fill=FG)
@@ -55,7 +56,7 @@ def intro_card(W, H, S):
     y += 50
     for ln in ["SS3/SS4/SS5 = cấp trạng thái biển (sea state) 3/4/5:",
                "  êm → động; sóng ~0,35 / 0,65 / 1,0 m; sàn yên 82 / 54 / 35% thời gian.",
-               "Video: 3 tình huống, trái = (b), phải = (c), cùng sóng + cùng phi công.",
+               f"Video: 3 tình huống, trái = {bs}, phải = (c), cùng sóng + cùng phi công.",
                "Drone xanh = phi công điều khiển, cam = autopilot."]:
         d.text((70, y), ln, font=font(25), fill=MUTED); y += 40
     return np.asarray(im)
@@ -67,6 +68,8 @@ if __name__ == "__main__":
     ap.add_argument("videos", nargs="+")
     ap.add_argument("--out", required=True)
     ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--speed", type=float, default=1.2, help="tua nhanh toàn video (ffmpeg setpts)")
+    ap.add_argument("--baseline", default="cbf", choices=list(BASE))
     ap.add_argument("--intro", type=float, default=6.0, help="giây cho thẻ mở đầu (0 = bỏ)")
     a = ap.parse_args()
     out = Path(a.out)
@@ -82,7 +85,7 @@ if __name__ == "__main__":
     path = out / "auto_landing_prototype_report.mp4"
     with imageio.get_writer(path, fps=a.fps, codec="libx264", quality=7, macro_block_size=8) as wr:
         if a.intro > 0:
-            card = intro_card(W, H, S)
+            card = intro_card(W, H, S, a.baseline)
             for _ in range(int(a.intro * a.fps)):
                 wr.append_data(card)
         for i in range(n):
@@ -94,4 +97,12 @@ if __name__ == "__main__":
             wr.append_data(fr)
             if i == n - 1:
                 Image.fromarray(fr).save(out / "poster.png")
-    print(path, f"{W}x{H}", f"{(n + a.intro * a.fps) / a.fps:.0f}s")
+    if a.speed != 1.0:
+        import subprocess
+        import imageio_ffmpeg
+        tmp = path.with_suffix(".tmp.mp4")
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y", "-i", str(path), "-filter:v",
+                        f"setpts=PTS/{a.speed}", "-r", str(a.fps), "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p",
+                        "-an", str(tmp)], check=True)
+        tmp.replace(path)
+    print(path, f"{W}x{H}", f"{(n + a.intro * a.fps) / a.fps / a.speed:.0f}s")
