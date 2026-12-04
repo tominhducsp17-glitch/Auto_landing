@@ -1,0 +1,6 @@
+name: ss5
+n_components: 5
+heave: {hs: 1.0, tp: 9.0}
+roll:  {amp_sig_deg: 6.0, tp: 10.0}
+pitch: {amp_sig_deg: 3.5, tp: 8.5}
+gamma_jonswap: 3.3

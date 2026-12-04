@@ -1,0 +1,6 @@
+name: ss4
+n_components: 5
+heave: {hs: 0.65, tp: 8.0}
+roll:  {amp_sig_deg: 4.5, tp: 9.0}
+pitch: {amp_sig_deg: 2.6, tp: 7.5}
+gamma_jonswap: 3.3

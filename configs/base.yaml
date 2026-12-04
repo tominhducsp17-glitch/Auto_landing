@@ -1,0 +1,79 @@
+# Cấu hình gốc prototype 1D. Mọi tham số ở đây; file sea/*.yaml ghi đè mục `sea`.
+seed: 0
+
+sim:
+  dt: 0.01             # s, bước tích phân
+  supervisor_dt: 0.02  # s, chu kỳ giám sát/phân xử (50 Hz)
+  t_max: 90.0          # s, hết giờ
+  h0: [5.0, 8.0]       # m, độ cao tương đối ban đầu (lấy mẫu đều)
+  v0: [-0.3, 0.0]      # m/s, vận tốc đứng ban đầu
+
+vehicle:
+  g: 9.81
+  u_min_g: 0.3         # u_min = 0.3 g  (gia tốc lực đẩy / khối lượng)
+  u_max_g: 1.6         # u_max = 1.6 g
+  tau_u: 0.08          # s, trễ bậc 1 của lực đẩy
+
+touchdown:
+  v_hard: 1.0          # m/s, |v_rel| > v_hard  => chạm cứng loại 1
+  roll_max_deg: 2.5    # STANAG 4154
+  pitch_max_deg: 1.5
+
+sea_state: ss4         # tên file trong configs/sea/
+
+predictor:
+  horizon: 6.0         # s
+  dt: 0.05             # s, lưới dự báo
+  sigma_rel: 0.05      # độ lệch chuẩn lỗi tại tau_ref, theo tỉ lệ std của kênh
+  tau_ref: 1.0         # s
+  growth: 1.0          # lỗi ~ sigma_rel * std * (tau/tau_ref)^growth  (+ sàn nhỏ)
+  corr_time: 2.0       # s, thời gian tương quan của lỗi (OU)
+  k_bound: 2.0         # dải bất định = k_bound * sigma(tau)
+
+safety:
+  v_land: 0.8          # m/s, tốc độ khép cho phép khi chạm (v_L) < v_hard
+  brake_frac: 0.7      # bộ cứu dùng 70% biên gia tốc
+  quiet_margin_deg: 0.3  # biên an toàn cho cờ sàn yên khi xét bằng dự báo
+  rollout_dt: 0.05
+  rollout_T: 3.0       # s
+  climb_v: 0.6         # m/s, bộ cứu leo tới vận tốc tương đối này
+
+autopilot:
+  h_hold: 1.2          # m trên đỉnh dải dự báo khi chờ/cứu
+  v_td: 0.3            # m/s tốc độ khép mục tiêu lúc chạm
+  descent_v: 0.8       # m/s tốc độ hạ danh định để ước T_min
+  kp: 6.0
+  kd: 4.0
+  replan_dt: 0.5
+  quiet_hold: 0.6      # s, cửa sổ yên tối thiểu quanh thời điểm chạm
+
+pilots:
+  normal:   {delay: [0.3, 0.8], v_final: [0.4, 0.8], v_approach: [0.8, 1.2], k_v: 2.5, noise: 0.4, flare_h: 1.5, waits_quiet: true,  dropout: false, hesitant: false}
+  hasty:    {delay: [0.3, 0.6], v_final: [0.8, 1.3], v_approach: [1.5, 2.0], k_v: 3.5, noise: 0.6, flare_h: 0.8, waits_quiet: false, dropout: false, hesitant: false}
+  hesitant: {delay: [0.5, 0.8], v_final: [0.3, 0.6], v_approach: [0.5, 0.8], k_v: 1.5, noise: 0.4, flare_h: 2.0, waits_quiet: true,  dropout: false, hesitant: true}
+  dropout:  {delay: [0.3, 0.8], v_final: [0.4, 0.8], v_approach: [0.8, 1.2], k_v: 2.5, noise: 0.4, flare_h: 1.5, waits_quiet: true,  dropout: true,  hesitant: false, dropout_len: 1.0}
+
+arbiters:
+  threshold:           # (b)
+    v_th: 0.9          # m/s tốc độ khép
+    h_th: 1.0          # m
+    h_quiet: 0.5       # m: dưới độ cao này mà sàn (hiện tại) không yên -> giành
+    v_release: 0.4
+    h_release: 1.5
+  cbf:                 # (b')
+    gamma: 2.0
+    deck_acc_bound: auto   # auto = max |z̈_pad| của mô hình sóng (bảo thủ)
+  recoverable:         # (c)
+    tau_look: 0.7
+    alpha_rate: 5.0    # 1/s  (0 -> 1 trong 0.2 s)
+    m_take: 0.0
+    m_release: 0.3
+    n_release: 25      # chu kỳ giám sát liên tiếp (0.5 s)
+    k_takeover_land: 3 # sau K lần giành quyền -> autopilot hạ luôn
+
+mc:
+  n_runs: 500
+  workers: 14
+  arbiters: [pilot_only, threshold, cbf, recoverable, autopilot_only]
+  pilots: [normal, hasty, hesitant, dropout]
+  sea_states: [ss3, ss4, ss5]

@@ -1,0 +1,19 @@
+[project]
+name = "autoland"
+version = "0.1.0"
+description = "Safe pilot/autopilot authority transfer for UAV landing on a wave-driven deck (prototype)"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "matplotlib", "pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,7 @@
+# Sea state 3 (USV nhỏ): heave_hs = 4*std heave tại điểm đáp
+name: ss3
+n_components: 5
+heave: {hs: 0.35, tp: 7.0}
+roll:  {amp_sig_deg: 3.0, tp: 8.0}    # amp_sig = 2*std
+pitch: {amp_sig_deg: 1.8, tp: 6.5}
+gamma_jonswap: 3.3
