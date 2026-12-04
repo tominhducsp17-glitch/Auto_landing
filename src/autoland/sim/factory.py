@@ -15,8 +15,5 @@ def make_arbiter(name: str, cfg: dict):
 def make_pilot(name: str | None, cfg: dict):
     if name is None or name == "none":
         return None
-    try:
-        from ..pilots.models import SimPilot
-    except ImportError:
-        return None
+    from ..pilots.models import SimPilot
     return SimPilot(name, cfg)
