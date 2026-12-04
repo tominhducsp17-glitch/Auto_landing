@@ -128,8 +128,9 @@ nhật 50 Hz.
 
 ### 5.3 Video
 `scripts/render_video.py` phát lại quỹ đạo 1D trong cảnh MuJoCo (sàn tàu nhấp nhô và lắc, drone đổi màu theo người điều khiển),
-đặt (b) và (c) cạnh nhau với cùng sóng, cùng phi công, cùng seed. `scripts/make_report_video.py` ghép thành một video báo cáo
-khoảng 1,5 phút. File mp4 không đưa lên git vì dung lượng; ảnh khung cuối ở `results/2026-12-05_video_*/poster.png`:
+đặt (b) và (c) cạnh nhau với cùng sóng, cùng phi công, cùng seed. `scripts/make_report_video.py` ghép 3 tình huống thành một
+video khổ dọc (1280×1920, 36 s): 1 thẻ tóm tắt, sau đó 6 cảnh phát đồng thời (3 hàng, mỗi hàng (b) | (c)). File mp4 không đưa lên
+git vì dung lượng; khung cuối ở `results/2026-12-05_report_video/poster.png`. Ba tình huống:
 - `video_normal_ss4_s14`: (b) giành quyền 3 lần rồi autopilot hạ; (c) can thiệp 1 lần ngắn, phi công tự hạ.
 - `video_normal_ss5_s56`: tương tự ở sóng cấp 5.
 - `video_hasty_ss5_s110`: (b) giành quyền muộn và chạm khi sàn đang lắc (chạm cứng); (c) chạm mềm.

@@ -1,6 +1,6 @@
 meta:
-  git: ca52cc3
-  created: '2026-12-05T01:46:43'
+  git: b27f275
+  created: '2026-12-05T01:56:05'
 seed: 0
 sim:
   dt: 0.01
@@ -187,6 +187,6 @@ video:
   arbiters: threshold,recoverable
   name: video_hasty_ss5_s110
   fps: 30
-  speed: 1.5
+  speed: 1.0
   W: 640
   H: 600
