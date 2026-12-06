@@ -209,10 +209,39 @@ Các biến thể chạy trước bản sửa "treo ổn định 1 s trước kh
   vẫn ≤ 0,5% nhờ các biên khác (đệm 5 cm, v_L = 0,8 < 1,0 m/s, biên góc 0,3°). **Kết luận:** cần dải bất định *hiệu chỉnh theo
   mức rủi ro* (conformal / chance-constraint) thay vì cộng cứng 2σ, đây là việc của bước dự báo thật (giai đoạn C).
 
+### 5.6 Bộ dự báo thật và dải conformal (Pha 4: M17, M18)
+
+Thay oracle bằng bộ dự báo chỉ dùng số đo sàn có nhiễu (heave 5 mm, góc 0,02°), lấy mẫu 0,25 s, trên sàn 50 thành phần sóng
+(`sea_override.n_components=50`; với 5 thành phần bộ dự báo tuyến tính đoán gần như hoàn hảo).
+- **AR (M17)** — `src/autoland/deck/ar_predictor.py`: AR bậc 48 khớp trên 180 s lịch sử, khớp lại mỗi 30 s. Sai số heave
+  12 / 20 / 24% độ lệch chuẩn ở tầm 1 / 2 / 3 s (~2 lần oracle). Kalman trên mô hình AR đã thử, kém hơn, nên tắt.
+- **Mạng nơ-ron (M18)** — `notebooks/M18_train_nn_predictor.ipynb` (Colab, torch), suy luận numpy `src/autoland/deck/nn_predictor.py`.
+  MLP hơn AR 3–10% ở tầm 2–5 s; GRU ≈ AR.
+- **Dải conformal** — `scripts/calibrate_predictor.py`: lượng tử (1 − ε) của |sai số| theo từng tầm, hiệu chỉnh trên seed tách
+  biệt; độ phủ kiểm tra 95% (ε = 0,05) và 80% (ε = 0,2).
+
+Kết quả (c), ô = SS3 / SS4 / SS5, trung bình 4 kiểu phi công:
+
+| Bộ dự báo của (c) | Số lần | Chạm cứng % | Phi công tự hạ % | Hạ được % |
+|---|---|---|---|---|
+| **AR, conformal ε = 0,2** (`2026-12-06_mc_v5_ar_eps0.2`) | 6 000 | 0,1 / 0,2 / 0,2 | 72 / 70 / 60 | 100 / 100 / 96 |
+| AR, conformal ε = 0,05 | 360 | 0 / 0 / 0,8 | 72 / 65 / 38 | 100 / 97 / 72 |
+| MLP, conformal ε = 0,2 | 360 | 0 / 0 / 0 | 71 / 69 / 58 | 100 / 100 / 92 |
+| Oracle + lỗi tổng hợp, dải 2σ (`2026-12-07_mc_v5_oracle_n50`) | 6 000 | 0,1 / 0 / 0,2 | 73 / 68 / 43 | 100 / 100 / 87 |
+
+Trong cùng đợt AR (30 000 lần): (a) chạm cứng 49 / 67 / 78%; (b′) 18 / 42 / 58%; (b) 0,4 / 0,8 / 1,6% với phi công tự hạ
+21 / 10 / 6% và Δu 6,7–8,9 m/s²; (d) 0%. **Kết luận:** bộ dự báo thật + dải conformal an toàn ngang oracle và cho nhiều cửa sổ
+hạ hơn dải 2σ cố định ở SS5; bộ giám sát không phụ thuộc loại bộ dự báo.
+
+### 5.7 Bộ hình
+
+`scripts/make_figures.py --out results/2026-12-07_figures` tạo F1a/F1b (một lần hạ (b) vs (c)), F2 (lát cắt tập phục hồi được),
+F3 (dự báo + dải conformal), F4 (phân bố tốc độ chạm), F5 (theo kiểu phi công, CI Wilson), F6 (ablation), F7 (độ bền),
+F8 (sai số dự báo theo tầm).
+
 ## 6. Hạn chế hiện tại và bước tiếp theo
 
-**Hạn chế (prototype):** MC 3D mới 100 lần/cấu hình và chỉ (b), (c); bộ dự báo là "oracle + lỗi tổng hợp", chưa phải bộ dự báo học từ dữ liệu, và dải bất định 2σ quá
-bảo thủ khi lỗi dự báo lớn (mục 5.5); sàn chưa có chuyển động ngang (surge/sway/yaw); phi công là mô hình giả lập; tham số chưa tối ưu.
+**Hạn chế (prototype):** MC 3D mới 100 lần/cấu hình và chỉ (b), (c); bộ dự báo mới kiểm trên sóng tổng hợp (chưa có dữ liệu tàu thật); sàn chưa có chuyển động ngang (surge/sway/yaw); phi công là mô hình giả lập; tham số chưa tối ưu.
 
 **Đã biết, sẽ xử lý ở bản đầy đủ:**
 1. Phi công **hasty** gần như không tự hạ được dưới (c) (~3%) và bị giành quyền 4–6 lần mỗi lần hạ (không còn chạm cứng sau bản
@@ -220,8 +249,8 @@ bảo thủ khi lỗi dự báo lớn (mục 5.5); sàn chưa có chuyển độ
 2. SS5: phi công tự hạ 43–68%, hạ được 87% trong 90 s. Quy tắc 60 s là đánh đổi thuần (thử 60 / 75 s / tắt: phi công tự hạ tăng
    15–21 điểm (khi tắt) thì tỉ lệ hạ được giảm 3–11 điểm); nên đổi thành mốc theo pin.
 
-**Bước tiếp theo (giai đoạn C):** bộ dự báo không oracle (AR/FFT + Kalman) với dải bất định hiệu chỉnh conformal; bộ dự báo mạng
-nơ-ron (huấn luyện trên Colab); sau đó sàn 6 bậc tự do và viết bài.
+**Bước tiếp theo (bản đầy đủ):** (1) bảo đảm an toàn có chứng minh dựa trên dải conformal; (2) phân tích độ nhạy; (3) chia quyền
+cả kênh ngang; (4) dữ liệu chuyển động tàu thật, sàn 6 bậc tự do.
 
 ## 7. Lịch sử kết quả
 
@@ -239,18 +268,24 @@ nơ-ron (huấn luyện trên Colab); sau đó sàn 6 bậc tự do và viết b
 | `results/2026-12-05_M10_3d_vs_1d_ss3|ss4|ss5/` | Khớp kết cục 1D ↔ 3D (mục 5.4) |
 | `results/2026-12-05_video3d_*/`, `results/2026-12-05_report_video_3d/` | Video MuJoCo 3D |
 | `results/2026-12-06_M15_3d_small/`, `results/2026-12-06_M15_3d_n100/` | Monte Carlo trên MuJoCo 3D (mục 5.4) |
+| **`results/2026-12-06_mc_v5_ar_eps0.2/`** | MC chính với bộ dự báo AR + conformal, sàn 50 thành phần (mục 5.6) |
+| `results/2026-12-07_mc_v5_oracle_n50/` | Đối chứng oracle trên sàn 50 thành phần (mục 5.6) |
+| `results/2026-12-07_figures/` | Bộ hình báo cáo (mục 5.7) |
 
 ## 8. Chạy lại
 
 ```bash
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[dev,video]"
-.venv/bin/python -m pytest -q                                   # 25 test
+.venv/bin/python -m pytest -q                                   # 27 test
 .venv/bin/python scripts/check_recoverable.py --n 10000         # mục 5.1
 .venv/bin/python scripts/run_mc.py --name mc                    # mục 5.2 (36 000 lần, ~40 phút / 8 tiến trình)
 .venv/bin/python scripts/run_mc.py --name abl --arbiters recoverable --set arbiters.recoverable.forecast=persistence  # ablation
 .venv/bin/python scripts/run_mc.py --name mc3d --backend 3d --n 100 --arbiters threshold,recoverable  # MC 3D (~15 phút)
 .venv/bin/python scripts/compare_mc.py --out cmp.md "(c)=results/<dir>:recoverable" "(b)=results/<dir>:threshold"
 .venv/bin/python scripts/plot_mc.py results/<ngày>_mc
+.venv/bin/python scripts/calibrate_predictor.py --n-comp 50 --eps 0.2       # mục 5.6
+.venv/bin/python scripts/run_mc.py --name mc_ar --set sea_override.n_components=50 predictor.type=ar predictor.ar.eps=0.2 safety.band_scale=1.0
+.venv/bin/python scripts/make_figures.py --out results/<ngày>_figures      # mục 5.7
 MUJOCO_GL=egl .venv/bin/python scripts/render_video.py --pilot normal --sea ss4 --seed 14
 .venv/bin/python scripts/check_3d_vs_1d.py --n 50 --sea ss4      # mục 5.4 (khớp 1D ↔ 3D)
 MUJOCO_GL=egl .venv/bin/python scripts/render_video.py --backend 3d --pilot normal --sea ss4 --seed 14
