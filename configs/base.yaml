@@ -36,6 +36,16 @@ predictor:
   growth: 1.0          # lỗi ~ sigma_rel * std * (tau/tau_ref)^growth  (+ sàn nhỏ)
   corr_time: 2.0       # s, thời gian tương quan của lỗi (OU)
   k_bound: 2.0         # dải bất định = k_bound * sigma(tau)
+  type: oracle         # oracle (oracle + lỗi OU) | ar (M17: AR trên số đo có nhiễu + dải conformal)
+  ar:
+    dt_s: 0.25         # s, chu kỳ lấy mẫu số đo
+    order: 48          # bậc AR (12 s lịch sử)
+    fit_window: 180.0  # s lịch sử để khớp
+    refit_every: 30.0  # s
+    noise_z: 0.005     # m, nhiễu trắng số đo heave
+    noise_ang_deg: 0.02
+    kalman: false      # lọc Kalman trên mô hình AR: thử ở M17, kém hơn khi hệ số AR khớp trên dữ liệu nhiễu
+    eps: 0.05          # mức rủi ro conformal: dải = lượng tử (1−eps) của |sai số| theo từng τ
 
 safety:
   v_land: 0.8          # m/s, tốc độ khép cho phép khi chạm (v_L) < v_hard
