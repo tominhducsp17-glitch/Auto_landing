@@ -42,7 +42,8 @@ def intro_card(W, H, S, base="cbf", title="Auto Landing — prototype 1D"):
         d.text((70, y), ln, font=font(30), fill=FG); y += 46
     y += 40
     bs, bl = BASE[base]
-    d.text((70, y), f"Monte Carlo 1D, 30 000 lần hạ — {bl} vs (c)", font=font(30, True), fill=FG); y += 60
+    n_tot = sum(v["n"] for v in S.values())
+    d.text((70, y), f"Monte Carlo 1D, {n_tot:,} lần hạ — {bl} vs (c)".replace(",", " "), font=font(30, True), fill=FG); y += 60
     seas = {"ss3": "Chạm cứng, biển cấp 3 (SS3)", "ss4": "Chạm cứng, biển cấp 4 (SS4)", "ss5": "Chạm cứng, biển cấp 5 (SS5)"}
     rows = [(lab, f"{m(s_, base, 'hard'):.1f}%", f"{m(s_, 'recoverable', 'hard'):.1f}%") for s_, lab in seas.items()]
     rows.append(("Bước nhảy lệnh lớn nhất", f"{mx(base, 'max_du'):.1f} m/s²", f"{mx('recoverable', 'max_du'):.1f} m/s²"))
@@ -72,7 +73,29 @@ if __name__ == "__main__":
     ap.add_argument("--speed", type=float, default=1.2, help="tua nhanh toàn video (ffmpeg setpts)")
     ap.add_argument("--baseline", default="cbf", choices=list(BASE))
     ap.add_argument("--intro", type=float, default=6.0, help="giây cho thẻ mở đầu (0 = bỏ)")
+    ap.add_argument("--replace-intro", default=None,
+                    help="mp4 báo cáo đã có: chỉ thay thẻ mở đầu bằng số liệu mới (không cần các clip gốc)")
     a = ap.parse_args()
+    if a.replace_intro:
+        src = Path(a.replace_intro)
+        rd = imageio.get_reader(src)
+        fps = rd.get_meta_data()["fps"]
+        n_card = int(round(a.intro * a.fps / a.speed))       # số khung thẻ trong video đã tua
+        S = json.loads((Path(a.mc_dir) / "summary.json").read_text())
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / src.name
+        tmp = path.with_suffix(".new.mp4")
+        with imageio.get_writer(tmp, fps=fps, codec="libx264", quality=7, macro_block_size=8) as wr:
+            card = None
+            for i, fr in enumerate(rd):
+                if card is None:
+                    card = intro_card(fr.shape[1], fr.shape[0], S, a.baseline, a.title)
+                wr.append_data(card if i < n_card else fr)
+        tmp.replace(path)
+        print(path, f"thay {n_card} khung đầu")
+        raise SystemExit
+
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     readers = [imageio.get_reader(next(Path(v).glob("*.mp4"))) for v in a.videos]
