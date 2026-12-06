@@ -161,7 +161,28 @@ class ARPredictor:
 def cal_path(cfg: dict) -> Path:
     a = cfg["predictor"].get("ar", {})
     n = cfg["sea"]["n_components"]
-    return ROOT / "data" / "predictor" / f"conformal_{cfg['sea']['name']}_n{n}_eps{a.get('eps', 0.05)}.json"
+    typ = cfg["predictor"].get("type", "ar")
+    pre = "" if typ == "ar" else f"{typ}-{cfg['predictor'].get('nn', {}).get('arch', 'mlp')}_"
+    return ROOT / "data" / "predictor" / f"conformal_{pre}{cfg['sea']['name']}_n{n}_eps{a.get('eps', 0.05)}.json"
+
+
+def make_predictor(cfg: dict, deck, rng, cal=None, use_cal: bool = True):
+    """Tạo bộ dự báo theo predictor.type: 'oracle' | 'ar' | 'nn'. use_cal=False: dải 0 (để hiệu chỉnh conformal)."""
+    typ = cfg["predictor"].get("type", "oracle")
+    if typ == "oracle":
+        from .predictor import OraclePredictor
+        return OraclePredictor(deck, cfg, rng)
+    kw = dict(cal=cal) if use_cal else dict(cal={})
+    if typ == "ar":
+        pr = ARPredictor(deck, cfg, rng, **kw)
+    elif typ == "nn":
+        from .nn_predictor import NNPredictor
+        pr = NNPredictor(deck, cfg, rng, **kw)
+    else:
+        raise ValueError(typ)
+    if not use_cal:
+        pr.cal = None
+    return pr
 
 
 _CAL = {}

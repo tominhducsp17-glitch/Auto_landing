@@ -1,6 +1,6 @@
 """M17 — Hiệu chỉnh conformal cho bộ dự báo AR: lượng tử (1−ε) của |sai số| theo từng tầm τ (split conformal,
 trên các seed hiệu chỉnh tách biệt với seed thí nghiệm), rồi kiểm độ phủ trên seed giữ lại.
-Dùng: python scripts/calibrate_predictor.py --n-comp 50 [--eps 0.05 0.2] [--n-cal 40] [--n-test 20]
+Dùng: python scripts/calibrate_predictor.py [--type ar|nn --arch mlp|gru] --n-comp 50 [--eps 0.05 0.2] [--n-cal 40] [--n-test 20]
 Lưu: data/predictor/conformal_<sea>_n<N>_eps<ε>.json
 """
 import argparse
@@ -9,7 +9,7 @@ import json
 import numpy as np
 
 from autoland.config import load_config
-from autoland.deck.ar_predictor import ARPredictor, cal_path
+from autoland.deck.ar_predictor import cal_path, make_predictor
 from autoland.deck.motion import DeckMotion
 from autoland.sim.episode import episode_rngs
 
@@ -21,7 +21,7 @@ def residuals(cfg, seeds, t_end=90.0, every=0.5):
     for s in seeds:
         rd, rp, _, _ = episode_rngs(s)
         deck = DeckMotion.from_config(cfg, rd)
-        pr = ARPredictor(deck, cfg, rp, cal=None)
+        pr = make_predictor(cfg, deck, rp, use_cal=False)
         for t in np.arange(0.0, t_end, every):
             fc = pr.forecast(t)
             st = deck.state(t + fc.tau)
@@ -36,10 +36,12 @@ if __name__ == "__main__":
     ap.add_argument("--n-cal", type=int, default=40)
     ap.add_argument("--n-test", type=int, default=20)
     ap.add_argument("--seas", default="ss3,ss4,ss5")
+    ap.add_argument("--type", default="ar", choices=["ar", "nn"])
+    ap.add_argument("--arch", default="mlp")
     a = ap.parse_args()
     for sea in a.seas.split(","):
         cfg = load_config(overrides={"sea_state": sea, "sea_override": {"n_components": a.n_comp},
-                                     "predictor": {"type": "ar"}})
+                                     "predictor": {"type": a.type, "nn": {"arch": a.arch}}})
         Ec, tau = residuals(cfg, range(100_000, 100_000 + a.n_cal))
         Et, _ = residuals(cfg, range(200_000, 200_000 + a.n_test))
         n = Ec.shape[0]

@@ -36,7 +36,8 @@ predictor:
   growth: 1.0          # lỗi ~ sigma_rel * std * (tau/tau_ref)^growth  (+ sàn nhỏ)
   corr_time: 2.0       # s, thời gian tương quan của lỗi (OU)
   k_bound: 2.0         # dải bất định = k_bound * sigma(tau)
-  type: oracle         # oracle (oracle + lỗi OU) | ar (M17: AR trên số đo có nhiễu + dải conformal)
+  type: oracle         # oracle (oracle + lỗi OU) | ar (M17: AR trên số đo có nhiễu + dải conformal) | nn (M18)
+  nn: {arch: mlp, input_len: 48}   # M18: mạng huấn luyện trên Colab (notebooks/M18_train_nn_predictor.ipynb), trọng số data/predictor/nn_<arch>.npz
   ar:
     dt_s: 0.25         # s, chu kỳ lấy mẫu số đo
     order: 48          # bậc AR (12 s lịch sử)

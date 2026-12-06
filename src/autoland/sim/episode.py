@@ -22,11 +22,8 @@ def run_episode(cfg: dict, seed: int, arbiter: Arbiter, pilot=None, log: bool = 
     """backend '1d' (numpy) hoặc '3d' (MuJoCo: quadrotor đầy đủ + sàn 3 bậc tự do; dùng lại nguyên arbiter/phi công/autopilot)."""
     r_deck, r_pred, r_pilot, r_init = episode_rngs(seed)
     deck = DeckMotion.from_config(cfg, r_deck)
-    if cfg["predictor"].get("type", "oracle") == "ar":
-        from ..deck.ar_predictor import ARPredictor
-        pred = ARPredictor(deck, cfg, r_pred)
-    else:
-        pred = OraclePredictor(deck, cfg, r_pred)
+    from ..deck.ar_predictor import make_predictor
+    pred = make_predictor(cfg, deck, r_pred)
     s = cfg["sim"]
     dt, sup_every = s["dt"], max(1, int(round(s["supervisor_dt"] / s["dt"])))
     h0 = r_init.uniform(*s["h0"])
