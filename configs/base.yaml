@@ -86,12 +86,13 @@ arbiters:
     t_stuck: 8.0       # s giữ quyền liên tục mà chưa trả được -> autopilot hạ luôn (dùng cho cả b)
     t_stuck_quiet: 15.0  # s, như trên khi lý do là sàn sắp không yên
     t_patience: 60.0     # s, quá thời gian này chưa hạ -> bộ giám sát giao autopilot hạ (chỉ c)
+    settle_time: 1.0     # s, khi bị ép hạ: treo ổn định (|v_rel|<0.3, α=1) chừng này rồi mới hạ (dùng cho cả b)
     reason_aware: true   # phân loại lý do giành quyền (bản cải tiến)
     cue: {enabled: true, v_descent: 0.45, delay: 1.0, quiet_slack: 0.4, horizon: 5.0}   # tín hiệu GO cho phi công (kiểu LPD) dựa trên dự báo
 
 mc:
   n_runs: 500
-  workers: 14
+  workers: 8
   arbiters: [pilot_only, threshold, cbf, recoverable, autopilot_only]
   pilots: [normal, hasty, hesitant, dropout]
   sea_states: [ss3, ss4, ss5]

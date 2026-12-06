@@ -31,10 +31,21 @@ def parse_set(items):
     return ov
 
 
+_MJ = {}
+
+
 def one(args):
-    arb, pil, sea, seed, ov = args
+    arb, pil, sea, seed, ov, *rest = args
+    backend = rest[0] if rest else "1d"
     cfg = load_config(overrides={**ov, "sea_state": sea})
-    r = run_episode(cfg, seed, make_arbiter(arb, cfg), make_pilot(pil, cfg))
+    model = None
+    if backend == "3d":                     # dựng model MuJoCo 1 lần mỗi tiến trình (sàn lái động học nên dùng chung được)
+        if "m" not in _MJ:
+            import mujoco
+            from autoland.mj.scene import build_xml
+            _MJ["m"] = mujoco.MjModel.from_xml_string(build_xml(cfg))
+        model = _MJ["m"]
+    r = run_episode(cfg, seed, make_arbiter(arb, cfg), make_pilot(pil, cfg), backend=backend, mj_model=model)
     r.update(arbiter=arb, pilot=pil, sea=sea)
     return {k: (bool(v) if hasattr(v, "dtype") and v.dtype == bool else v) for k, v in r.items()}
 
@@ -51,6 +62,8 @@ if __name__ == "__main__":
     ap.add_argument("--seas", default=None)
     ap.add_argument("--set", nargs="*")
     ap.add_argument("--merge-from", default=None)
+    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("--backend", default="1d", choices=["1d", "3d"])
     a = ap.parse_args()
     ov = parse_set(a.set)
     cfg = load_config(overrides=ov)
@@ -59,12 +72,12 @@ if __name__ == "__main__":
     arbs = a.arbiters.split(",") if a.arbiters else mc["arbiters"]
     pils = a.pilots.split(",") if a.pilots else mc["pilots"]
     seas = a.seas.split(",") if a.seas else mc["sea_states"]
-    d = make_result_dir(a.name, {**cfg, "mc_run": {"n": n, "arbiters": arbs, "pilots": pils, "seas": seas, "overrides": ov}})
-    jobs = [(arb, pil, sea, s, ov) for sea, pil, arb in itertools.product(seas, pils, arbs) for s in range(n)]
+    d = make_result_dir(a.name, {**cfg, "mc_run": {"n": n, "arbiters": arbs, "pilots": pils, "seas": seas, "overrides": ov, "backend": a.backend}})
+    jobs = [(arb, pil, sea, s, ov, a.backend) for sea, pil, arb in itertools.product(seas, pils, arbs) for s in range(n)]
     t0 = time.time()
     R, step = [], max(1, len(jobs) // 40)
-    with Pool(mc["workers"]) as pool:
-        for r in pool.imap_unordered(one, jobs, chunksize=10):
+    with Pool(a.workers or mc["workers"]) as pool:
+        for r in pool.imap_unordered(one, jobs, chunksize=10 if a.backend == "1d" else 1):
             R.append(r)
             k = len(R)
             if k % step == 0 or k == len(jobs):

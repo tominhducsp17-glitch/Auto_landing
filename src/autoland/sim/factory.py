@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from ..arbiter.base import AutopilotOnly, PilotOnly
-from ..arbiter.rules import CbfArbiter, RecoverableArbiter, ThresholdArbiter
+from ..arbiter.rules import CbfArbiter, RecoverableArbiter, ThresholdArbiter, ThresholdPlusArbiter
 
-ARBITERS = {"pilot_only": PilotOnly, "autopilot_only": AutopilotOnly, "threshold": ThresholdArbiter,
+ARBITERS = {"pilot_only": PilotOnly, "autopilot_only": AutopilotOnly, "threshold": ThresholdArbiter, "threshold_plus": ThresholdPlusArbiter,
             "cbf": CbfArbiter, "recoverable": RecoverableArbiter}
 
 
